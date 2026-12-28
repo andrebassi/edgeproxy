@@ -4,14 +4,14 @@ import type * as Preset from '@docusaurus/preset-classic';
 
 const config: Config = {
   title: 'edgeProxy',
-  tagline: 'Distributed TCP Proxy for Geo-Aware Load Balancing',
-  favicon: 'img/favicon.ico',
+  tagline: 'TCP proxy that finds the next healthy server',
+  favicon: 'img/favicon.svg',
 
   future: {
     v4: true,
   },
 
-  url: 'https://edgeproxy.edge.cloud',
+  url: 'https://edgeproxy.bassi.engineer',
   baseUrl: '/',
 
   organizationName: 'andrebassi',
@@ -64,6 +64,7 @@ const config: Config = {
       logo: {
         alt: 'edgeProxy Logo',
         src: 'img/logo.svg',
+        srcDark: 'img/logo-dark.svg',
       },
       items: [
         {
@@ -89,7 +90,8 @@ const config: Config = {
     },
     prism: {
       theme: prismThemes.github,
-      darkTheme: prismThemes.dracula,
+      // Fundo na paleta do site, em vez do cinza do tema original
+      darkTheme: {...prismThemes.nightOwl, plain: {color: '#dbe7fa', backgroundColor: '#081730'}},
       additionalLanguages: ['rust', 'bash', 'sql', 'toml', 'yaml', 'docker'],
     },
   } satisfies Preset.ThemeConfig,

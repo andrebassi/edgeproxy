@@ -1,34 +1,248 @@
-/**
- * CSS files with the .module.css suffix will be treated as CSS modules
- * and scoped locally.
- */
-
-.heroBanner {
-  padding: 4rem 0;
-  text-align: center;
-  position: relative;
-  overflow: hidden;
+.hero,
+.choice,
+.quickStart,
+.guides,
+.inner {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding-inline: clamp(1.125rem, 4vw, 3.5rem);
 }
 
-@media screen and (max-width: 996px) {
-  .heroBanner {
-    padding: 2rem;
+.hero {
+  padding-top: clamp(1.75rem, 3.4vw, 3rem);
+  padding-bottom: clamp(3.5rem, 8vw, 7rem);
+}
+
+.pitch {
+  margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.headline {
+  margin: 0;
+  font-size: clamp(2.25rem, 5vw, 4.75rem);
+  font-stretch: 116%;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+}
+
+.headline span {
+  display: block;
+  text-wrap: balance;
+}
+
+.headline span + span {
+  color: var(--ep-traffic-text);
+}
+
+.lead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem clamp(2rem, 5vw, 5rem);
+  margin-top: clamp(1.25rem, 2vw, 1.75rem);
+}
+
+.lead p {
+  max-width: 42rem;
+  margin: 0;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.primary,
+.secondary {
+  padding: 0.75rem 1.25rem;
+  border: 2px solid var(--ep-text);
+  border-radius: 4px;
+  color: var(--ep-text);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.primary {
+  border-color: var(--ep-traffic);
+  background: var(--ep-traffic);
+  color: var(--ep-ink);
+}
+
+.primary:hover {
+  border-color: var(--ep-traffic-strong);
+  background: var(--ep-traffic-strong);
+  color: var(--ep-ink);
+  text-decoration: none;
+}
+
+.secondary:hover {
+  background: var(--ep-text);
+  color: var(--ep-background);
+  text-decoration: none;
+}
+
+.choice h2,
+.failover h2,
+.quickStart h2,
+.guides h2 {
+  font-size: clamp(1.75rem, 3.4vw, 3rem);
+  font-stretch: 118%;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.choice,
+.quickStart {
+  display: grid;
+  align-items: start;
+  gap: 2.5rem clamp(2.5rem, 6vw, 6rem);
+  padding-bottom: clamp(4rem, 9vw, 8rem);
+}
+
+.choice {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+}
+
+.choice p,
+.quickStart p {
+  max-width: 34rem;
+  font-size: 1.125rem;
+}
+
+/* Única faixa de cor cheia da página: é aqui que o produto se explica. */
+.failover {
+  background: var(--ep-traffic);
+  color: var(--ep-ink);
+}
+
+/* O tema escuro clareia os títulos; sobre o amarelo eles seguem a tinta. */
+.failover h2,
+.failover h3 {
+  color: inherit;
+}
+
+.failover .inner {
+  padding-block: clamp(3.5rem, 7vw, 6.5rem);
+}
+
+.failover h2 {
+  margin-bottom: clamp(2rem, 4vw, 3.5rem);
+}
+
+.moments {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+  margin-top: 2.25rem;
+}
+
+.moments h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+
+.moments p {
+  max-width: 26rem;
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.limit {
+  max-width: 46rem;
+  margin: 2.5rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ep-ink);
+  font-size: 1.0625rem;
+}
+
+.limit a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.quickStart {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  padding-top: clamp(4rem, 9vw, 8rem);
+}
+
+.guides {
+  padding-bottom: clamp(4rem, 9vw, 8rem);
+}
+
+.guides ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(2rem, 5vw, 5rem);
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guides li {
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--ep-line);
+}
+
+.guides a {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.guides li p {
+  margin: 0.25rem 0 0;
+  color: var(--ep-muted);
+}
+
+@media (max-width: 996px) {
+  .lead {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .choice,
+  .quickStart {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .moments {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .moments p {
+    max-width: 38rem;
   }
 }
 
-.buttons {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+@media (max-width: 600px) {
+  .guides ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.features {
-  display: flex;
-  align-items: center;
-  padding: 2rem 0;
-  width: 100%;
+/* As duas frases entram em sequência, como causa e consequência. */
+@media (prefers-reduced-motion: no-preference) {
+  .headline span {
+    animation: rise 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+  }
+
+  .headline span + span {
+    animation-delay: 0.45s;
+  }
 }
 
-.features .container .row {
-  justify-content: center;
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
 }

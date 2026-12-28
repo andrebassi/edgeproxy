@@ -4,9 +4,9 @@
 
 [![Release](https://img.shields.io/github/v/release/andrebassi/edgeproxy?color=green)](https://github.com/andrebassi/edgeproxy/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Documentation](https://img.shields.io/badge/docs-edgeproxy--docs.runner.codes-blue)](https://edgeproxy-docs.runner.codes)
+[![Documentation](https://img.shields.io/badge/docs-edgeproxy.bassi.engineer-blue)](https://edgeproxy.bassi.engineer)
 
-**Documentation:** https://edgeproxy-docs.runner.codes
+**Documentation:** https://edgeproxy.bassi.engineer
 
 ## What is edgeProxy?
 
@@ -75,7 +75,7 @@ Two mechanisms, both enabled by default:
 - **Active health check**: probes every backend each 5 seconds (TCP or HTTP). Leaves rotation after 3 failures, returns after 2 successes
 - **Connect retry**: until the probe notices, a failed connection moves on to the next backend (3 seconds per attempt, up to 3 backends)
 
-`healthy = 0` in `routing.db` remains a manual switch to drain a backend. Connections already established are not migrated, and the proxy itself needs redundancy of its own. Try it with `task local:failover`; details in the [Failover guide](https://edgeproxy-docs.runner.codes/docs/internals/failover).
+`healthy = 0` in `routing.db` remains a manual switch to drain a backend. Connections already established are not migrated, and the proxy itself needs redundancy of its own. Try it with `task local:failover`; details in the [Failover guide](https://edgeproxy.bassi.engineer/docs/internals/failover).
 
 ## Quick Start
 
@@ -163,7 +163,7 @@ fly scale count 3 --region gru,iad,fra
 fly status
 ```
 
-See [Fly.io Deployment Guide](https://edgeproxy-docs.runner.codes/docs/deployment/flyio) for details.
+See [Fly.io Deployment Guide](https://edgeproxy.bassi.engineer/docs/deployment/flyio) for details.
 
 ### AWS EC2
 
@@ -190,7 +190,7 @@ sudo systemctl start edgeproxy
 - `c6i.large` for production
 - Deploy in: `us-east-1`, `eu-west-1`, `sa-east-1`
 
-See [AWS Deployment Guide](https://edgeproxy-docs.runner.codes/docs/deployment/aws) for details.
+See [AWS Deployment Guide](https://edgeproxy.bassi.engineer/docs/deployment/aws) for details.
 
 ### Google Cloud Platform (GCP)
 
@@ -220,7 +220,7 @@ gcloud compute scp target/x86_64-unknown-linux-gnu/release/edge-proxy edgeproxy-
 - `n2-standard-2` for production
 - Deploy in: `us-central1`, `europe-west1`, `asia-east2`
 
-See [GCP Deployment Guide](https://edgeproxy-docs.runner.codes/docs/deployment/gcp) for details.
+See [GCP Deployment Guide](https://edgeproxy.bassi.engineer/docs/deployment/gcp) for details.
 
 ## WireGuard Configuration
 
@@ -306,7 +306,7 @@ ping 10.50.0.2  # Ping another POP
 | **Full Mesh** | Multi-region with direct connectivity | Medium |
 | **Hierarchical** | Large scale with regional hubs | High |
 
-See [WireGuard Configuration Guide](https://edgeproxy-docs.runner.codes/docs/internals/wireguard) for complete setup instructions.
+See [WireGuard Configuration Guide](https://edgeproxy.bassi.engineer/docs/internals/wireguard) for complete setup instructions.
 
 ## Routing Database
 
@@ -609,7 +609,7 @@ edgeProxy is evolving towards a fully distributed, self-healing edge platform:
 | Phase 5 | Anycast BGP | Planned |
 | Phase 6 | Active Health Checks | Done (TCP and HTTP) |
 
-See the full [Roadmap](https://edgeproxy-docs.runner.codes/docs/roadmap) for details.
+See the full [Roadmap](https://edgeproxy.bassi.engineer/docs/roadmap) for details.
 
 ## Development
 
@@ -726,7 +726,7 @@ VALUES
 | `soft_limit` | Comfortable connection count |
 | `hard_limit` | Maximum connections (excluded when reached) |
 
-See [Testing Documentation](https://edgeproxy-docs.runner.codes/docs/testing) for complete guide.
+See [Testing Documentation](https://edgeproxy.bassi.engineer/docs/testing) for complete guide.
 
 ### Docker Development
 
@@ -746,16 +746,16 @@ task docker:down
 
 ## Documentation
 
-Full documentation is available at [edgeproxy-docs.runner.codes](https://edgeproxy-docs.runner.codes)
+Full documentation is available at [edgeproxy.bassi.engineer](https://edgeproxy.bassi.engineer)
 
-- [Getting Started](https://edgeproxy-docs.runner.codes/docs/getting-started)
-- [Architecture](https://edgeproxy-docs.runner.codes/docs/architecture)
-- [Configuration](https://edgeproxy-docs.runner.codes/docs/configuration)
-- [Testing](https://edgeproxy-docs.runner.codes/docs/testing)
-- [Deployment](https://edgeproxy-docs.runner.codes/docs/deployment/docker)
-- [WireGuard Setup](https://edgeproxy-docs.runner.codes/docs/internals/wireguard)
-- [Internals](https://edgeproxy-docs.runner.codes/docs/internals/load-balancer)
-- [Roadmap](https://edgeproxy-docs.runner.codes/docs/roadmap)
+- [Getting Started](https://edgeproxy.bassi.engineer/docs/getting-started)
+- [Architecture](https://edgeproxy.bassi.engineer/docs/architecture)
+- [Configuration](https://edgeproxy.bassi.engineer/docs/configuration)
+- [Testing](https://edgeproxy.bassi.engineer/docs/testing)
+- [Deployment](https://edgeproxy.bassi.engineer/docs/deployment/docker)
+- [WireGuard Setup](https://edgeproxy.bassi.engineer/docs/internals/wireguard)
+- [Internals](https://edgeproxy.bassi.engineer/docs/internals/load-balancer)
+- [Roadmap](https://edgeproxy.bassi.engineer/docs/roadmap)
 
 ## Related Technologies
 

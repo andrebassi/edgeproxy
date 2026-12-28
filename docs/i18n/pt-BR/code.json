@@ -1,38 +1,176 @@
 {
-  "homepage.tagline": {
-    "message": "Proxy TCP Distribuído para Balanceamento de Carga Geo-Aware",
-    "description": "The tagline on the homepage"
+  "home.title": {
+    "message": "Proxy TCP com failover"
   },
-  "homepage.getStarted": {
-    "message": "Começar",
-    "description": "The get started button on the homepage"
+  "home.description": {
+    "message": "Proxy TCP em Rust que manda cada conexão para o servidor saudável mais próximo e segue adiante quando um deles cai."
   },
-  "homepage.description": {
-    "message": "Proxy TCP Distribuído para Balanceamento de Carga Geo-Aware",
-    "description": "The description meta tag on the homepage"
+  "home.headline.first": {
+    "message": "Seu tráfego chega."
   },
-  "homepage.feature1.title": {
-    "message": "Roteamento Geo-Aware",
-    "description": "Title for feature 1"
+  "home.headline.second": {
+    "message": "Mesmo quando um servidor cai."
   },
-  "homepage.feature1.description": {
-    "message": "Roteie clientes para o backend mais próximo baseado na localização geográfica usando MaxMind GeoIP.",
-    "description": "Description for feature 1"
+  "home.lead": {
+    "message": "O edgeProxy é um proxy TCP escrito em Rust. Ele manda cada conexão para o servidor mais próximo que tenha folga, e segue adiante quando esse servidor para de responder."
   },
-  "homepage.feature2.title": {
-    "message": "Alta Performance",
-    "description": "Title for feature 2"
+  "home.getStarted": {
+    "message": "Começar"
   },
-  "homepage.feature2.description": {
-    "message": "Escrito em Rust com Tokio para proxy TCP zero-copy e overhead de latência mínimo.",
-    "description": "Description for feature 2"
+  "home.github": {
+    "message": "Ver no GitHub"
   },
-  "homepage.feature3.title": {
-    "message": "Afinidade de Cliente",
-    "description": "Title for feature 3"
+  "home.choice.title": {
+    "message": "Primeiro o mais perto, depois quem tem folga"
   },
-  "homepage.feature3.description": {
-    "message": "Sessões fixas garantem atribuição consistente de backend com TTL configurável.",
-    "description": "Description for feature 3"
+  "home.choice.geo": {
+    "message": "Vence o servidor que está no país do cliente. Se não houver, um da mesma região. A distância pesa tão mais que a carga que um servidor local ocupado ainda ganha de um ocioso do outro lado do oceano."
+  },
+  "home.choice.load": {
+    "message": "Entre servidores à mesma distância, atende o que tem menos conexões abertas. Vence a menor pontuação. Troque o cliente, drene um servidor e veja a ordem mudar."
+  },
+  "home.choice.link": {
+    "message": "Como a pontuação é calculada"
+  },
+  "home.failover.title": {
+    "message": "O que acontece quando um servidor morre"
+  },
+  "home.failover.first.title": {
+    "message": "Os primeiros 15 segundos"
+  },
+  "home.failover.first.text": {
+    "message": "Ninguém percebeu a queda ainda. A conexão que fica sem resposta é tentada no próximo servidor, em 3 segundos no máximo."
+  },
+  "home.failover.out.title": {
+    "message": "Depois de três sondas com falha"
+  },
+  "home.failover.out.text": {
+    "message": "O servidor sai da lista. Conexões novas vão direto para os outros, sem espera."
+  },
+  "home.failover.back.title": {
+    "message": "Quando ele volta"
+  },
+  "home.failover.back.text": {
+    "message": "Duas sondas boas, cerca de 10 segundos, devolvem o servidor à lista. Quem já mudou continua onde está a sua sessão."
+  },
+  "home.failover.limit": {
+    "message": "Conexões já abertas no servidor que caiu são perdidas: o cliente reconecta e cai num servidor saudável."
+  },
+  "home.failover.link": {
+    "message": "Conheça os limites"
+  },
+  "home.start.title": {
+    "message": "Coloque na frente de dois servidores"
+  },
+  "home.start.text": {
+    "message": "Os servidores ficam numa tabela SQLite que o proxy relê a cada 5 segundos. Inclua, drene ou remova um deles sem reiniciar. O failover já vem ligado."
+  },
+  "home.start.link": {
+    "message": "Ver o exemplo completo"
+  },
+  "home.guides.title": {
+    "message": "Continue lendo"
+  },
+  "home.guides.architecture": {
+    "message": "Arquitetura"
+  },
+  "home.guides.architecture.text": {
+    "message": "Como as peças se encaixam, e por que o balanceador é uma função pura."
+  },
+  "home.guides.configuration": {
+    "message": "Configuração"
+  },
+  "home.guides.configuration.text": {
+    "message": "Todas as variáveis de ambiente: TLS, DNS interno, health checks."
+  },
+  "home.guides.docker.text": {
+    "message": "Três regiões e nove servidores na sua própria máquina."
+  },
+  "home.guides.wireguard.text": {
+    "message": "A rede criptografada entre o proxy e os servidores em outros datacenters."
+  },
+  "city.iad": {
+    "message": "Virgínia"
+  },
+  "city.sin": {
+    "message": "Singapura"
+  },
+  "city.nrt": {
+    "message": "Tóquio"
+  },
+  "map.status.allDown": {
+    "message": "Todos os servidores caíram. Não sobrou ninguém para atender."
+  },
+  "map.status.idle": {
+    "message": "Clique num servidor para derrubá-lo."
+  },
+  "map.status.failing": {
+    "message": "{city} caiu. Sondas com falha: {probes} de {limit}. Até lá, as conexões são tentadas no próximo servidor."
+  },
+  "map.status.out": {
+    "message": "{city} saiu da rota. Conexões novas vão direto para os outros."
+  },
+  "map.status.recovering": {
+    "message": "{city} voltou. Sondas boas: {probes} de {limit}."
+  },
+  "map.status.back": {
+    "message": "{city} está na rota outra vez."
+  },
+  "map.takeDown": {
+    "message": "Derrubar {city}"
+  },
+  "map.bringBack": {
+    "message": "Religar {city}"
+  },
+  "map.answered": {
+    "message": "atendidas"
+  },
+  "map.rerouted": {
+    "message": "mudaram de servidor"
+  },
+  "map.refused": {
+    "message": "sem resposta"
+  },
+  "map.play": {
+    "message": "Continuar"
+  },
+  "map.pause": {
+    "message": "Pausar"
+  },
+  "map.caption": {
+    "message": "Simulação das regras de roteamento do próprio proxy, cerca de 5 vezes mais rápida que o tempo real."
+  },
+  "country.br": {
+    "message": "Brasil"
+  },
+  "country.us": {
+    "message": "Estados Unidos"
+  },
+  "country.kr": {
+    "message": "Coreia do Sul"
+  },
+  "ranking.legend": {
+    "message": "Um cliente se conecta de"
+  },
+  "ranking.sameCountry": {
+    "message": "mesmo país"
+  },
+  "ranking.sameRegion": {
+    "message": "mesma região"
+  },
+  "ranking.elsewhere": {
+    "message": "outra região"
+  },
+  "ranking.drained": {
+    "message": "fora da rota"
+  },
+  "ranking.drain": {
+    "message": "Drenar"
+  },
+  "ranking.restore": {
+    "message": "Devolver"
+  },
+  "timeline.alt": {
+    "message": "Conexões ao longo do tempo: chegam ao primeiro servidor, desviam para o segundo quando o primeiro cai, depois vão direto ao segundo até o primeiro voltar."
   }
 }

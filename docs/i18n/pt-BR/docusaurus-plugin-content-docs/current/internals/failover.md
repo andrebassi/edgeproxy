@@ -142,7 +142,7 @@ Como o filtro mora no repositório, o load balancer, a afinidade de cliente e o 
 
 O retry de conexão está sempre ligado e não tem variáveis.
 
-## Exemplo: Dois Servidores
+## Exemplo: Dois Servidores {#example-two-servers}
 
 O menor arranjo útil, um proxy na frente de dois servidores no mesmo país:
 
@@ -174,7 +174,7 @@ A última célula é intencional: a [afinidade de cliente](./client-affinity) ma
 O balanceador compara conexões **simultâneas**. Com os dois servidores ociosos, a pontuação empata e vence o primeiro da lista. Por isso, com conexões curtas e esparsas, a maior parte do tráfego vai para o primeiro servidor; a distribuição se equilibra conforme a concorrência cresce.
 :::
 
-## Limites
+## Limites {#limits}
 
 - **Conexões já estabelecidas não migram.** Se o backend cai no meio de uma transferência, aquela conexão se perde. Um proxy L4 não sabe o que já foi processado e não pode repetir com segurança; o cliente reconecta e cai num backend saudável.
 - **O próprio proxy é um ponto único de falha.** O failover protege os backends. Para proteger o proxy, rode ao menos duas instâncias atrás de um IP flutuante, de DNS com health check ou de [Anycast](../roadmap/phase-2-anycast-bgp).
