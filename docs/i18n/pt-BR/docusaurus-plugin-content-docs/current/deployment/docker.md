@@ -29,9 +29,14 @@ O Dockerfile de produção usa multi-stage builds para tamanho mínimo de imagem
 
 ```dockerfile
 # Estágio de build
-FROM rust:1.83-alpine AS builder
+FROM rust:1.98-alpine AS builder
 RUN apk add --no-cache musl-dev sqlite-dev
 WORKDIR /app
+
+# Banco GeoIP, embutido no build (cópia local se existir, senão download)
+COPY Cargo.toml GeoLite2-Country.mmd[b] ./
+RUN [ -f GeoLite2-Country.mmdb ] || timeout 120 wget -O GeoLite2-Country.mmdb \
+    https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-Country.mmdb
 
 # Cache de dependências
 COPY Cargo.toml Cargo.lock* ./
@@ -60,7 +65,7 @@ CMD ["/app/edge-proxy"]
 | Estágio | Tamanho |
 |---------|---------|
 | Builder | ~2.5 GB |
-| Runtime | ~25 MB |
+| Runtime | ~47 MB |
 
 ## Docker Compose
 
