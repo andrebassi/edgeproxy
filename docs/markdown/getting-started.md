@@ -111,7 +111,7 @@ echo "Hello" | nc localhost 8080
 ### Unit Tests
 
 ```bash
-# Run all tests (888 unit + 35 integration)
+# Run all tests (889 unit + 35 integration)
 task test:unit
 
 # Run with coverage

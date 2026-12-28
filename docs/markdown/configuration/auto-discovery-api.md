@@ -95,7 +95,7 @@ curl http://localhost:8081/health
 ```json
 {
   "status": "ok",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "backends": 5,
   "uptime_secs": 3600
 }

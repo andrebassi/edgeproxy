@@ -386,6 +386,7 @@ O fluxo de requisição mostra o ciclo de vida completo de uma conexão TCP atra
 - Cada conexão spawna duas tasks Tokio (cliente→backend, backend→cliente)
 - `io::copy` usa splice otimizado do kernel quando disponível
 - Half-close tratado adequadamente com `shutdown()`
+- `TCP_NODELAY` ligado nas duas pontas (cliente e backend), para pacotes pequenos seguirem na hora em vez de esperar o ACK anterior
 
 ### Uso de Memória
 
