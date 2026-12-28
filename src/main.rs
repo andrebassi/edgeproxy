@@ -218,7 +218,7 @@ async fn main() -> anyhow::Result<()> {
 
     // ===== STARTUP SUMMARY =====
     tracing::info!("═══════════════════════════════════════════════════════════");
-    tracing::info!("  edgeProxy v0.4.0 - Startup Summary");
+    tracing::info!("  edgeProxy v{} - Startup Summary", env!("CARGO_PKG_VERSION"));
     tracing::info!("═══════════════════════════════════════════════════════════");
     tracing::info!("  Region: {}", cfg.region);
     tracing::info!("───────────────────────────────────────────────────────────");
