@@ -24,6 +24,17 @@ pub struct BackendConnection {
     pub rtt_ms: u64,
 }
 
+/// Desliga o algoritmo de Nagle, para o sistema não segurar pacotes pequenos à espera do ACK anterior.
+///
+/// Sem isto, uma resposta repassada em dois pedaços pequenos espera cerca de 40 ms, o ACK atrasado do outro lado.
+/// Vale para as duas pontas: o proxy só repassa bytes e não tem o que ganhar juntando pacotes.
+pub fn disable_nagle(stream: &TcpStream) {
+    // Falha aqui só custa latência; não justifica derrubar a conexão.
+    if let Err(e) = stream.set_nodelay(true) {
+        tracing::debug!("failed to set TCP_NODELAY: {}", e);
+    }
+}
+
 /// Abre conexão com o melhor backend, passando ao próximo quando a tentativa falha.
 ///
 /// Devolve `None` quando não há backend disponível ou quando todas as tentativas falharam.
@@ -49,6 +60,7 @@ pub async fn connect_with_failover(
         let error = match tokio::time::timeout(connect_timeout, TcpStream::connect(&backend_addr)).await {
             Ok(Ok(stream)) => {
                 let rtt_ms = started_at.elapsed().as_millis() as u64;
+                disable_nagle(&stream);
                 return Some(BackendConnection { backend, stream, rtt_ms });
             }
             Ok(Err(e)) => e.to_string(),
@@ -132,6 +144,22 @@ mod tests {
         // O cliente fica preso ao backend que atendeu, não volta ao morto.
         let bound = service.resolve_backend_with_geo(client_ip(), None).await.unwrap();
         assert_eq!(bound.id, "alive");
+    }
+
+    /// Conexão com o backend sai sem Nagle; o padrão do sistema é com, por isso a conferência do controle.
+    #[tokio::test]
+    async fn test_backend_stream_has_nodelay() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let service = create_service(vec![create_backend("alive", "127.0.0.1", addr.port())]);
+
+        let untouched = TcpStream::connect(addr).await.unwrap();
+        assert!(!untouched.nodelay().unwrap());
+
+        let connection = connect_with_failover(&service, client_ip(), None, CONNECT_TIMEOUT)
+            .await
+            .unwrap();
+        assert!(connection.stream.nodelay().unwrap());
     }
 
     /// VPS desligada não recusa, só silencia: o teto por tentativa é o que destrava o cliente.

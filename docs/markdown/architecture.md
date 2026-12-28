@@ -386,6 +386,7 @@ The request flow shows the complete lifecycle of a TCP connection through edgePr
 - Each connection spawns two Tokio tasks (client→backend, backend→client)
 - `io::copy` uses optimized kernel splice when available
 - Half-close properly handled with `shutdown()`
+- `TCP_NODELAY` is set on both sides (client and backend), so small packets are forwarded immediately instead of waiting for the previous ACK
 
 ### Memory Usage
 

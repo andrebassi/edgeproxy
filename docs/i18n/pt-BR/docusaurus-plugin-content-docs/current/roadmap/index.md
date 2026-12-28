@@ -6,7 +6,7 @@ sidebar_position: 0
 
 Este documento descreve a evolução planejada do edgeProxy em direção a uma plataforma de edge computing totalmente distribuída e auto-recuperável.
 
-:::tip Versão Atual: 0.4.1
+:::tip Versão Atual: 0.4.2
 O edgeProxy agora inclui **terminação TLS**, **API de Auto-Discovery**, **DNS Interno**, **failover ativo** e **replicação built-in** (SWIM gossip + QUIC transport). Veja [Configuração](../configuration) para detalhes.
 :::
 
@@ -53,7 +53,7 @@ As seguintes funcionalidades foram implementadas e estão documentadas em [Confi
 | **API de Auto-Discovery** | Registro/desregistro dinâmico de backends | [API de Auto-Discovery](../configuration/auto-discovery-api) |
 | **Replicação Built-in** | Replicação SQLite distribuída entre POPs (SWIM + QUIC) | [Replicação Built-in](../configuration/replication) |
 | **Failover Ativo** | Health checks TCP/HTTP e retry de conexão em TCP e TLS | [Failover](../internals/failover) |
-| **888 Testes Unitários** | Cobertura abrangente de testes | [Testes](../testing) |
+| **889 Testes Unitários** | Cobertura abrangente de testes | [Testes](../testing) |
 
 ---
 

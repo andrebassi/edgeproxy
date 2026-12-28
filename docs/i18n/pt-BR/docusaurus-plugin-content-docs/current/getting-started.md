@@ -111,7 +111,7 @@ echo "Olá" | nc localhost 8080
 ### Testes Unitários
 
 ```bash
-# Executar todos os testes (888 de unidade + 35 de integração)
+# Executar todos os testes (889 de unidade + 35 de integração)
 task test:unit
 
 # Executar com cobertura

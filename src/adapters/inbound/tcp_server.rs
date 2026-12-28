@@ -3,7 +3,7 @@
 //! Accepts TCP connections and proxies them to backends
 //! using the application service layer.
 
-use super::backend_connector::{connect_with_failover, CONNECT_TIMEOUT};
+use super::backend_connector::{connect_with_failover, disable_nagle, CONNECT_TIMEOUT};
 use crate::application::ProxyService;
 use crate::domain::entities::GeoInfo;
 use crate::domain::ports::GeoResolver;
@@ -55,6 +55,7 @@ impl TcpServer {
 
         loop {
             let (stream, addr) = listener.accept().await?;
+            disable_nagle(&stream);
             let service = self.proxy_service.clone();
             let geo_resolver = self.geo_resolver.clone();
             let public_ip_geo = self.public_ip_geo.clone();

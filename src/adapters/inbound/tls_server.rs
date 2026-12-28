@@ -3,7 +3,7 @@
 //! Accepts TLS-encrypted TCP connections and proxies them to backends.
 //! Supports certificate loading from files or self-signed generation for testing.
 
-use super::backend_connector::{connect_with_failover, CONNECT_TIMEOUT};
+use super::backend_connector::{connect_with_failover, disable_nagle, CONNECT_TIMEOUT};
 use crate::application::ProxyService;
 use crate::domain::entities::GeoInfo;
 use crate::domain::ports::GeoResolver;
@@ -109,6 +109,7 @@ impl TlsServer {
 
         loop {
             let (stream, addr) = listener.accept().await?;
+            disable_nagle(&stream);
             let service = self.proxy_service.clone();
             let geo_resolver = self.geo_resolver.clone();
             let public_ip_geo = self.public_ip_geo.clone();

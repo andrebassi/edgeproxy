@@ -660,7 +660,7 @@ task build:linux
 ### Testing
 
 ```bash
-# Run all tests (888 unit + 35 integration)
+# Run all tests (889 unit + 35 integration)
 cargo test
 
 # End-to-end failover: kills and restarts backends
