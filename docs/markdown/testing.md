@@ -87,11 +87,11 @@ Add mock backends to your local routing.db:
 DELETE FROM backends WHERE id LIKE 'mock-%';
 
 -- Add mock backends
-INSERT INTO backends (id, app, region, wg_ip, port, healthy, weight, soft_limit, hard_limit)
+INSERT INTO backends (id, app, region, country, wg_ip, port, healthy, weight, soft_limit, hard_limit)
 VALUES
-  ('mock-eu-1', 'test', 'eu', '127.0.0.1', 9001, 1, 2, 100, 150),
-  ('mock-eu-2', 'test', 'eu', '127.0.0.1', 9002, 1, 2, 100, 150),
-  ('mock-us-1', 'test', 'us', '127.0.0.1', 9003, 1, 2, 100, 150);
+  ('mock-eu-1', 'test', 'eu', 'DE', '127.0.0.1', 9001, 1, 2, 100, 150),
+  ('mock-eu-2', 'test', 'eu', 'DE', '127.0.0.1', 9002, 1, 2, 100, 150),
+  ('mock-us-1', 'test', 'us', 'US', '127.0.0.1', 9003, 1, 2, 100, 150);
 ```
 
 ### 2. Start Mock Backends
@@ -165,11 +165,11 @@ curl localhost:9003/health
 ```bash
 sqlite3 /opt/edgeproxy/routing.db "
 DELETE FROM backends WHERE id LIKE 'mock-%';
-INSERT INTO backends (id, app, region, wg_ip, port, healthy, weight, soft_limit, hard_limit)
+INSERT INTO backends (id, app, region, country, wg_ip, port, healthy, weight, soft_limit, hard_limit)
 VALUES
-  ('mock-eu-1', 'test', 'eu', '127.0.0.1', 9001, 1, 2, 100, 150),
-  ('mock-eu-2', 'test', 'eu', '127.0.0.1', 9002, 1, 2, 100, 150),
-  ('mock-us-1', 'test', 'us', '127.0.0.1', 9003, 1, 2, 100, 150);
+  ('mock-eu-1', 'test', 'eu', 'DE', '127.0.0.1', 9001, 1, 2, 100, 150),
+  ('mock-eu-2', 'test', 'eu', 'DE', '127.0.0.1', 9002, 1, 2, 100, 150),
+  ('mock-us-1', 'test', 'us', 'US', '127.0.0.1', 9003, 1, 2, 100, 150);
 SELECT id, region, port, healthy FROM backends WHERE deleted=0;
 "
 ```
@@ -181,9 +181,10 @@ SELECT id, region, port, healthy FROM backends WHERE deleted=0;
 | `id` | TEXT | Unique identifier for the backend. Used in logs and client affinity. | `mock-eu-1` |
 | `app` | TEXT | Application name. Groups backends serving the same app. | `test` |
 | `region` | TEXT | Geographic region code. Used for geo-routing decisions. Valid: `eu`, `us`, `sa`, `ap`. | `eu` |
+| `country` | TEXT | ISO country code. A backend in the client's own country wins. Empty uses the region's default. | `DE` |
 | `wg_ip` | TEXT | Backend IP address. Use `127.0.0.1` for local testing, WireGuard IPs (10.50.x.x) in production. | `127.0.0.1` |
 | `port` | INTEGER | TCP port the backend listens on. | `9001` |
-| `healthy` | INTEGER | Health status. `1` = healthy (receives traffic), `0` = unhealthy (excluded from routing). | `1` |
+| `healthy` | INTEGER | Operator switch. `1` = may receive traffic if the health check approves, `0` = drained. | `1` |
 | `weight` | INTEGER | Relative weight for load balancing. Higher weight = more traffic. Range: 1-10. | `2` |
 | `soft_limit` | INTEGER | Comfortable connection count. Above this, the backend is considered "loaded" and less preferred. | `100` |
 | `hard_limit` | INTEGER | Maximum connections. At or above this limit, backend is excluded from new connections. | `150` |
@@ -191,7 +192,7 @@ SELECT id, region, port, healthy FROM backends WHERE deleted=0;
 #### Example Data Breakdown
 
 ```sql
-('mock-eu-1', 'test', 'eu', '127.0.0.1', 9001, 1, 2, 100, 150)
+('mock-eu-1', 'test', 'eu', 'DE', '127.0.0.1', 9001, 1, 2, 100, 150)
 ```
 
 | Value | Field | Meaning |
@@ -439,14 +440,17 @@ cargo test -- --test-threads=1
 
 ### Tests by Module
 
+Counts and line coverage measured on 2026-12-28 with stable Rust, unit tests only (888 tests). Stable includes I/O code and the test modules themselves.
+
 #### Inbound Adapters
 
 | Module | Tests | Coverage | Description |
 |--------|-------|----------|-------------|
 | `adapters::inbound::api_server` | 38 | 99.57% | Auto-Discovery API, registration, heartbeat |
-| `adapters::inbound::dns_server` | 44 | 97.80% | DNS server, geo-routing resolution |
-| `adapters::inbound::tcp_server` | 27 | 96.23% | TCP connections, proxy logic |
-| `adapters::inbound::tls_server` | 29 | 94.18% | TLS termination, certificates |
+| `adapters::inbound::dns_server` | 44 | 96.80% | DNS server, geo-routing resolution |
+| `adapters::inbound::tcp_server` | 27 | 96.40% | TCP connections, proxy logic |
+| `adapters::inbound::tls_server` | 29 | 94.43% | TLS termination, certificates |
+| `adapters::inbound::backend_connector` | 4 | 100.00% | Connect retry with failover |
 
 #### Outbound Adapters
 
@@ -454,50 +458,50 @@ cargo test -- --test-threads=1
 |--------|-------|----------|-------------|
 | `adapters::outbound::dashmap_metrics_store` | 20 | 100.00% | Connection metrics, RTT tracking |
 | `adapters::outbound::dashmap_binding_repo` | 21 | 100.00% | Client affinity, TTL, GC |
-| `adapters::outbound::replication_backend_repo` | 28 | 99.85% | Distributed SQLite replication |
-| `adapters::outbound::sqlite_backend_repo` | 20 | 99.26% | SQLite backend storage |
-| `adapters::outbound::prometheus_metrics_store` | 19 | 98.70% | Prometheus metrics export |
+| `adapters::outbound::sqlite_backend_repo` | 22 | 99.55% | SQLite backend storage |
+| `adapters::outbound::health_aware_backend_repo` | 1 | 100.00% | Combines operator switch and probe result |
+| `adapters::outbound::prometheus_metrics_store` | 31 | 100.00% | Prometheus metrics export |
 | `adapters::outbound::maxmind_geo_resolver` | 18 | 95.86% | GeoIP resolution |
-| `adapters::outbound::postgres_backend_repo` | 19 | 88.31% | PostgreSQL backend (stub) |
+| `adapters::outbound::postgres_backend_repo` | 13 | 88.31% | PostgreSQL backend (stub) |
 
 #### Domain Layer
 
 | Module | Tests | Coverage | Description |
 |--------|-------|----------|-------------|
 | `domain::entities` | 12 | 100.00% | Backend, Binding, ClientKey |
-| `domain::value_objects` | 26 | 96.40% | RegionCode, country mapping |
+| `domain::value_objects` | 26 | 100.00% | RegionCode, country mapping |
 | `domain::services::load_balancer` | 25 | 98.78% | Scoring algorithm, geo-routing |
 
 #### Application Layer
 
 | Module | Tests | Coverage | Description |
 |--------|-------|----------|-------------|
-| `application::proxy_service` | 26 | 99.43% | Use case orchestration |
-| `config` | 24 | 100.00% | Configuration loading |
+| `application::proxy_service` | 27 | 98.83% | Use case orchestration |
+| `config` | 27 | 99.51% | Configuration loading |
 
 #### Infrastructure Layer
 
 | Module | Tests | Coverage | Description |
 |--------|-------|----------|-------------|
-| `infrastructure::circuit_breaker` | 22 | 98.30% | Circuit breaker pattern |
-| `infrastructure::config_watcher` | 17 | 95.30% | Hot reload configuration |
-| `infrastructure::rate_limiter` | 14 | 93.55% | Token bucket rate limiting |
-| `infrastructure::health_checker` | 17 | 92.00% | Active health checks |
-| `infrastructure::connection_pool` | 17 | 93.71% | TCP connection pooling |
-| `infrastructure::shutdown` | 11 | 93.65% | Graceful shutdown |
+| `infrastructure::circuit_breaker` | 24 | 100.00% | Circuit breaker pattern |
+| `infrastructure::config_watcher` | 29 | 96.07% | Hot reload configuration |
+| `infrastructure::rate_limiter` | 24 | 94.25% | Token bucket rate limiting |
+| `infrastructure::health_checker` | 41 | 96.20% | Active health checks |
+| `infrastructure::connection_pool` | 36 | 91.76% | TCP connection pooling |
+| `infrastructure::shutdown` | 20 | 91.51% | Graceful shutdown |
 
 #### Replication Layer (v0.4.0)
 
 | Module | Tests | Coverage | Description |
 |--------|-------|----------|-------------|
-| `replication::types` | 45 | 98.81% | HLC timestamps, ChangeSet, NodeId |
-| `replication::config` | 12 | 99.34% | Replication configuration |
-| `replication::sync` | 38 | 97.63% | Change detection, LWW conflict resolution |
-| `replication::gossip` | 42 | 98.80% | SWIM protocol, cluster membership |
-| `replication::transport` | 48 | 98.55% | QUIC transport, Sans-IO message encoding |
-| `replication::agent` | 18 | 99.77% | Replication orchestration |
-| `replication::merkle` | 40 | 98.92% | Merkle tree anti-entropy |
-| `replication::mdns` | 25 | 99.02% | mDNS auto-discovery |
+| `replication::types` | 57 | 99.02% | HLC timestamps, ChangeSet, NodeId |
+| `replication::config` | 18 | 100.00% | Replication configuration |
+| `replication::sync` | 41 | 98.48% | Change detection, LWW conflict resolution |
+| `replication::gossip` | 67 | 91.92% | SWIM protocol, cluster membership |
+| `replication::transport` | 53 | 87.63% | QUIC transport, Sans-IO message encoding |
+| `replication::agent` | 28 | 96.04% | Replication orchestration |
+| `replication::merkle` | 40 | 98.67% | Merkle tree anti-entropy |
+| `replication::mdns` | 25 | 100.00% | mDNS auto-discovery |
 
 ### Tests by Layer (Hexagonal Architecture)
 
@@ -505,7 +509,7 @@ cargo test -- --test-threads=1
 
 ### Infrastructure Components Test Details
 
-#### Circuit Breaker Tests (22 tests)
+#### Circuit Breaker Tests (24 tests)
 
 ```bash
 cargo test infrastructure::circuit_breaker
@@ -528,7 +532,7 @@ cargo test infrastructure::circuit_breaker
 | `test_get_metrics` | Metrics retrieval |
 | `test_concurrent_record` | Thread-safe operations |
 
-#### Rate Limiter Tests (14 tests)
+#### Rate Limiter Tests (24 tests)
 
 ```bash
 cargo test infrastructure::rate_limiter
@@ -548,7 +552,7 @@ cargo test infrastructure::rate_limiter
 | `test_refill_over_time` | Token replenishment |
 | `test_concurrent_access` | Thread-safe operations |
 
-#### Health Checker Tests (17 tests)
+#### Health Checker Tests (41 tests)
 
 ```bash
 cargo test infrastructure::health_checker
@@ -567,8 +571,33 @@ cargo test infrastructure::health_checker
 | `test_on_health_change_callback` | Change notifications |
 | `test_check_backend_success` | Backend check OK |
 | `test_check_backend_failure` | Backend check fail |
+| `test_ipv6_backend_is_probed` | IPv6 address is bracketed when probing |
+| `test_check_round_tracks_outage_recovery_and_removal` | Outage, threshold, recovery and removal from config |
 
-#### Connection Pool Tests (17 tests)
+#### Failover Tests
+
+```bash
+cargo test backend_connector
+cargo test health_aware_backend_repo
+```
+
+| Test | Description |
+|------|-------------|
+| `test_refused_backend_fails_over_and_rebinds_client` | Next backend answers and the client stays on it |
+| `test_silent_backend_times_out_and_fails_over` | A powered-off server is abandoned after the timeout |
+| `test_gives_up_after_max_attempts` | The attempt limit is respected |
+| `test_returns_none_when_all_backends_fail` | No infinite loop when everything is down |
+| `test_probe_result_overrides_database_only_downwards` | The probe never re-enables a drained backend |
+
+The end-to-end version runs the real binary, kills and restarts backends, and covers TCP, TLS, IPv4 and IPv6:
+
+```bash
+task local:failover
+```
+
+See [Failover](./internals/failover#verifying) for the expected output.
+
+#### Connection Pool Tests (36 tests)
 
 ```bash
 cargo test infrastructure::connection_pool
@@ -587,7 +616,7 @@ cargo test infrastructure::connection_pool
 | `test_pooled_connection_is_expired` | Lifetime check |
 | `test_pooled_connection_is_idle_expired` | Idle timeout check |
 
-#### Graceful Shutdown Tests (11 tests)
+#### Graceful Shutdown Tests (20 tests)
 
 ```bash
 cargo test infrastructure::shutdown
@@ -605,7 +634,7 @@ cargo test infrastructure::shutdown
 | `test_wait_for_drain_with_connections` | Waits for drain |
 | `test_wait_for_drain_timeout` | Timeout behavior |
 
-#### Config Watcher Tests (17 tests)
+#### Config Watcher Tests (29 tests)
 
 ```bash
 cargo test infrastructure::config_watcher
@@ -672,7 +701,9 @@ open target/llvm-cov/html/index.html
 
 ### Coverage Results
 
-**Final Coverage: 98.71%** (7,159 lines, 98.98% line coverage)
+**Coverage at v0.4.0: 98.71%** (7,159 lines, 98.98% line coverage)
+
+> The tables below are the nightly measurement of v0.4.0, before failover was added. For current numbers per module, see [Tests by Module](#tests-by-module).
 
 > **Note**: Coverage measured with `cargo +nightly llvm-cov` to enable `coverage(off)` attributes on I/O code.
 
@@ -712,7 +743,6 @@ open target/llvm-cov/html/index.html
 
 | File | Lines | Covered | Coverage |
 |------|-------|---------|----------|
-| `adapters/outbound/replication_backend_repo.rs` | 677 | 676 | 99.85% |
 | `adapters/outbound/sqlite_backend_repo.rs` | 404 | 401 | 99.26% |
 | `adapters/outbound/prometheus_metrics_store.rs` | 307 | 303 | 98.70% |
 | `adapters/outbound/maxmind_geo_resolver.rs` | 145 | 139 | 95.86% |

@@ -27,6 +27,20 @@ Todas as configurações do edgeProxy são feitas via variáveis de ambiente.
 | `EDGEPROXY_BINDING_TTL_SECS` | `600` | TTL do binding do cliente (10 minutos) |
 | `EDGEPROXY_BINDING_GC_INTERVAL_SECS` | `60` | Intervalo de garbage collection |
 
+## Configurações de Health Check
+
+| Variável | Padrão | Descrição |
+|----------|--------|-----------|
+| `EDGEPROXY_HEALTH_CHECK_ENABLED` | `true` | Habilitar health checks ativos |
+| `EDGEPROXY_HEALTH_CHECK_INTERVAL_SECS` | `5` | Intervalo entre rodadas (mínimo 1) |
+| `EDGEPROXY_HEALTH_CHECK_TIMEOUT_SECS` | `2` | Timeout por sonda (mínimo 1) |
+| `EDGEPROXY_HEALTH_CHECK_TYPE` | `tcp` | Tipo de sonda: `tcp` ou `http` |
+| `EDGEPROXY_HEALTH_CHECK_PATH` | `/health` | Path da sonda HTTP |
+| `EDGEPROXY_HEALTH_HEALTHY_THRESHOLD` | `2` | Sucessos consecutivos para voltar à rota |
+| `EDGEPROXY_HEALTH_UNHEALTHY_THRESHOLD` | `3` | Falhas consecutivas para sair da rota |
+
+Veja [Failover](../internals/failover) para entender como esses valores afetam o tempo de detecção.
+
 ## Debug
 
 | Variável | Padrão | Descrição |
@@ -63,16 +77,12 @@ Todas as configurações do edgeProxy são feitas via variáveis de ambiente.
 | Variável | Padrão | Descrição |
 |----------|--------|-----------|
 | `EDGEPROXY_REPLICATION_ENABLED` | `false` | Habilitar replicação built-in |
-| `EDGEPROXY_REPLICATION_NODE_ID` | (hostname) | Identificador único do nó |
+| `EDGEPROXY_REPLICATION_NODE_ID` | `{região}-{aleatório}` | Identificador único do nó |
 | `EDGEPROXY_REPLICATION_GOSSIP_ADDR` | `0.0.0.0:4001` | Endereço UDP para protocolo gossip |
 | `EDGEPROXY_REPLICATION_TRANSPORT_ADDR` | `0.0.0.0:4002` | Endereço QUIC para sync de dados |
 | `EDGEPROXY_REPLICATION_BOOTSTRAP_PEERS` | (nenhum) | Lista de peers separados por vírgula |
-| `EDGEPROXY_REPLICATION_GOSSIP_INTERVAL_MS` | `1000` | Intervalo de ping gossip |
-| `EDGEPROXY_REPLICATION_SYNC_INTERVAL_MS` | `5000` | Intervalo de flush do sync |
 | `EDGEPROXY_REPLICATION_CLUSTER_NAME` | `edgeproxy` | Nome do cluster para isolamento |
-| `EDGEPROXY_REPLICATION_MODE` | `primary` | Modo do nó: `primary` ou `replica` |
-| `EDGEPROXY_REPLICATION_MDNS_ENABLED` | `true` | Habilitar auto-descoberta mDNS |
-| `EDGEPROXY_REPLICATION_MDNS_SERVICE_TYPE` | `_edgeproxy._udp.local.` | Tipo de serviço mDNS |
+| `EDGEPROXY_REPLICATION_DB_PATH` | `state.db` | Arquivo SQLite usado pela replicação |
 
 Veja [Replicação Built-in](./replication) para documentação detalhada.
 
@@ -82,21 +92,27 @@ O banco de dados MaxMind GeoLite2 está **embutido no binário** - não requer d
 
 ### Mapeamento País para Região
 
-Mapeamento padrão em `state.rs`:
+Mapeamento padrão em `value_objects.rs`:
 
 ```rust
-match iso_code {
+// src/domain/value_objects.rs
+match country.to_uppercase().as_str() {
     // América do Sul
-    "BR" | "AR" | "CL" | "PE" | "CO" | "UY" | "PY" | "BO" | "EC" => "sa",
+    "BR" | "AR" | "CL" | "PE" | "CO" | "UY" | "PY" | "BO" | "EC" | "VE" => SouthAmerica,
 
     // América do Norte
-    "US" | "CA" | "MX" => "us",
+    "US" | "CA" | "MX" => NorthAmerica,
 
     // Europa
-    "PT" | "ES" | "FR" | "DE" | "NL" | "IT" | "GB" | "IE" | "BE" | "CH" => "eu",
+    "PT" | "ES" | "FR" | "DE" | "NL" | "IT" | "GB" | "IE" | "BE" | "CH" | "AT" | "PL"
+    | "CZ" | "SE" | "NO" | "DK" | "FI" | "RU" | "UA" => Europe,
+
+    // Ásia-Pacífico
+    "JP" | "KR" | "TW" | "HK" | "SG" | "MY" | "TH" | "VN" | "ID" | "PH" | "AU" | "NZ"
+    | "CN" | "IN" => AsiaPacific,
 
     // Fallback padrão
-    _ => "us",
+    _ => NorthAmerica,
 }
 ```
 

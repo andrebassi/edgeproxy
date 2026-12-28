@@ -87,11 +87,11 @@ Adicione mock backends ao seu routing.db local:
 DELETE FROM backends WHERE id LIKE 'mock-%';
 
 -- Adicionar mock backends
-INSERT INTO backends (id, app, region, wg_ip, port, healthy, weight, soft_limit, hard_limit)
+INSERT INTO backends (id, app, region, country, wg_ip, port, healthy, weight, soft_limit, hard_limit)
 VALUES
-  ('mock-eu-1', 'test', 'eu', '127.0.0.1', 9001, 1, 2, 100, 150),
-  ('mock-eu-2', 'test', 'eu', '127.0.0.1', 9002, 1, 2, 100, 150),
-  ('mock-us-1', 'test', 'us', '127.0.0.1', 9003, 1, 2, 100, 150);
+  ('mock-eu-1', 'test', 'eu', 'DE', '127.0.0.1', 9001, 1, 2, 100, 150),
+  ('mock-eu-2', 'test', 'eu', 'DE', '127.0.0.1', 9002, 1, 2, 100, 150),
+  ('mock-us-1', 'test', 'us', 'US', '127.0.0.1', 9003, 1, 2, 100, 150);
 ```
 
 ### 2. Iniciar Mock Backends
@@ -165,11 +165,11 @@ curl localhost:9003/health
 ```bash
 sqlite3 /opt/edgeproxy/routing.db "
 DELETE FROM backends WHERE id LIKE 'mock-%';
-INSERT INTO backends (id, app, region, wg_ip, port, healthy, weight, soft_limit, hard_limit)
+INSERT INTO backends (id, app, region, country, wg_ip, port, healthy, weight, soft_limit, hard_limit)
 VALUES
-  ('mock-eu-1', 'test', 'eu', '127.0.0.1', 9001, 1, 2, 100, 150),
-  ('mock-eu-2', 'test', 'eu', '127.0.0.1', 9002, 1, 2, 100, 150),
-  ('mock-us-1', 'test', 'us', '127.0.0.1', 9003, 1, 2, 100, 150);
+  ('mock-eu-1', 'test', 'eu', 'DE', '127.0.0.1', 9001, 1, 2, 100, 150),
+  ('mock-eu-2', 'test', 'eu', 'DE', '127.0.0.1', 9002, 1, 2, 100, 150),
+  ('mock-us-1', 'test', 'us', 'US', '127.0.0.1', 9003, 1, 2, 100, 150);
 SELECT id, region, port, healthy FROM backends WHERE deleted=0;
 "
 ```
@@ -181,9 +181,10 @@ SELECT id, region, port, healthy FROM backends WHERE deleted=0;
 | `id` | TEXT | Identificador único do backend. Usado em logs e client affinity. | `mock-eu-1` |
 | `app` | TEXT | Nome da aplicação. Agrupa backends que servem a mesma app. | `test` |
 | `region` | TEXT | Código da região geográfica. Usado para decisões de geo-routing. Válidos: `eu`, `us`, `sa`, `ap`. | `eu` |
+| `country` | TEXT | Código ISO do país. Um backend no próprio país do cliente ganha dos demais. Vazio usa o padrão da região. | `DE` |
 | `wg_ip` | TEXT | Endereço IP do backend. Use `127.0.0.1` para testes locais, IPs WireGuard (10.50.x.x) em produção. | `127.0.0.1` |
 | `port` | INTEGER | Porta TCP que o backend escuta. | `9001` |
-| `healthy` | INTEGER | Status de saúde. `1` = saudável (recebe tráfego), `0` = não saudável (excluído do roteamento). | `1` |
+| `healthy` | INTEGER | Chave do operador. `1` = pode receber tráfego se o health check aprovar, `0` = drenado. | `1` |
 | `weight` | INTEGER | Peso relativo para load balancing. Peso maior = mais tráfego. Range: 1-10. | `2` |
 | `soft_limit` | INTEGER | Quantidade confortável de conexões. Acima disso, o backend é considerado "carregado" e menos preferido. | `100` |
 | `hard_limit` | INTEGER | Máximo de conexões. Neste limite ou acima, backend é excluído de novas conexões. | `150` |
@@ -191,7 +192,7 @@ SELECT id, region, port, healthy FROM backends WHERE deleted=0;
 #### Detalhamento dos Dados de Exemplo
 
 ```sql
-('mock-eu-1', 'test', 'eu', '127.0.0.1', 9001, 1, 2, 100, 150)
+('mock-eu-1', 'test', 'eu', 'DE', '127.0.0.1', 9001, 1, 2, 100, 150)
 ```
 
 | Valor | Campo | Significado |
@@ -439,14 +440,17 @@ cargo test -- --test-threads=1
 
 ### Testes por Módulo
 
+Contagem e cobertura de linhas medidas em 28/12/2026 com Rust stable, só testes de unidade (888 testes). O stable inclui o código de I/O e os próprios módulos de teste.
+
 #### Adapters Inbound
 
 | Módulo | Testes | Cobertura | Descrição |
 |--------|--------|-----------|-----------|
 | `adapters::inbound::api_server` | 38 | 99.57% | API de Auto-Discovery, registro, heartbeat |
-| `adapters::inbound::dns_server` | 44 | 97.80% | Servidor DNS, resolução geo-routing |
-| `adapters::inbound::tcp_server` | 27 | 96.23% | Conexões TCP, lógica de proxy |
-| `adapters::inbound::tls_server` | 29 | 94.18% | Terminação TLS, certificados |
+| `adapters::inbound::dns_server` | 44 | 96.80% | Servidor DNS, resolução geo-routing |
+| `adapters::inbound::tcp_server` | 27 | 96.40% | Conexões TCP, lógica de proxy |
+| `adapters::inbound::tls_server` | 29 | 94.43% | Terminação TLS, certificados |
+| `adapters::inbound::backend_connector` | 4 | 100.00% | Retry de conexão com failover |
 
 #### Adapters Outbound
 
@@ -454,50 +458,50 @@ cargo test -- --test-threads=1
 |--------|--------|-----------|-----------|
 | `adapters::outbound::dashmap_metrics_store` | 20 | 100.00% | Métricas de conexão, tracking RTT |
 | `adapters::outbound::dashmap_binding_repo` | 21 | 100.00% | Client affinity, TTL, GC |
-| `adapters::outbound::replication_backend_repo` | 28 | 99.85% | Replicação SQLite distribuída |
-| `adapters::outbound::sqlite_backend_repo` | 20 | 99.26% | Storage SQLite de backends |
-| `adapters::outbound::prometheus_metrics_store` | 19 | 98.70% | Exportação métricas Prometheus |
+| `adapters::outbound::sqlite_backend_repo` | 22 | 99.55% | Storage SQLite de backends |
+| `adapters::outbound::health_aware_backend_repo` | 1 | 100.00% | Combina a chave do operador com o resultado da sonda |
+| `adapters::outbound::prometheus_metrics_store` | 31 | 100.00% | Exportação métricas Prometheus |
 | `adapters::outbound::maxmind_geo_resolver` | 18 | 95.86% | Resolução GeoIP |
-| `adapters::outbound::postgres_backend_repo` | 19 | 88.31% | Backend PostgreSQL (stub) |
+| `adapters::outbound::postgres_backend_repo` | 13 | 88.31% | Backend PostgreSQL (stub) |
 
 #### Camada de Domínio
 
 | Módulo | Testes | Cobertura | Descrição |
 |--------|--------|-----------|-----------|
 | `domain::entities` | 12 | 100.00% | Backend, Binding, ClientKey |
-| `domain::value_objects` | 26 | 96.40% | RegionCode, mapeamento de países |
+| `domain::value_objects` | 26 | 100.00% | RegionCode, mapeamento de países |
 | `domain::services::load_balancer` | 25 | 98.78% | Algoritmo de scoring, geo-routing |
 
 #### Camada de Aplicação
 
 | Módulo | Testes | Cobertura | Descrição |
 |--------|--------|-----------|-----------|
-| `application::proxy_service` | 26 | 99.43% | Orquestração de use cases |
-| `config` | 24 | 100.00% | Carregamento de configuração |
+| `application::proxy_service` | 27 | 98.83% | Orquestração de use cases |
+| `config` | 27 | 99.51% | Carregamento de configuração |
 
 #### Camada de Infraestrutura
 
 | Módulo | Testes | Cobertura | Descrição |
 |--------|--------|-----------|-----------|
-| `infrastructure::circuit_breaker` | 22 | 98.30% | Padrão circuit breaker |
-| `infrastructure::config_watcher` | 17 | 95.30% | Hot reload de configuração |
-| `infrastructure::rate_limiter` | 14 | 93.55% | Rate limiting token bucket |
-| `infrastructure::health_checker` | 17 | 92.00% | Health checks ativos |
-| `infrastructure::connection_pool` | 17 | 93.71% | Pool de conexões TCP |
-| `infrastructure::shutdown` | 11 | 93.65% | Graceful shutdown |
+| `infrastructure::circuit_breaker` | 24 | 100.00% | Padrão circuit breaker |
+| `infrastructure::config_watcher` | 29 | 96.07% | Hot reload de configuração |
+| `infrastructure::rate_limiter` | 24 | 94.25% | Rate limiting token bucket |
+| `infrastructure::health_checker` | 41 | 96.20% | Health checks ativos |
+| `infrastructure::connection_pool` | 36 | 91.76% | Pool de conexões TCP |
+| `infrastructure::shutdown` | 20 | 91.51% | Graceful shutdown |
 
 #### Camada de Replicação (v0.4.0)
 
 | Módulo | Testes | Cobertura | Descrição |
 |--------|--------|-----------|-----------|
-| `replication::types` | 45 | 98.81% | Timestamps HLC, ChangeSet, NodeId |
-| `replication::config` | 12 | 99.34% | Configuração de replicação |
-| `replication::sync` | 38 | 97.63% | Detecção de mudanças, resolução LWW |
-| `replication::gossip` | 42 | 98.80% | Protocolo SWIM, membership do cluster |
-| `replication::transport` | 48 | 98.55% | Transporte QUIC, encoding Sans-IO |
-| `replication::agent` | 18 | 99.77% | Orquestração de replicação |
-| `replication::merkle` | 40 | 98.92% | Anti-entropia Merkle tree |
-| `replication::mdns` | 25 | 99.02% | Auto-descoberta mDNS |
+| `replication::types` | 57 | 99.02% | Timestamps HLC, ChangeSet, NodeId |
+| `replication::config` | 18 | 100.00% | Configuração de replicação |
+| `replication::sync` | 41 | 98.48% | Detecção de mudanças, resolução LWW |
+| `replication::gossip` | 67 | 91.92% | Protocolo SWIM, membership do cluster |
+| `replication::transport` | 53 | 87.63% | Transporte QUIC, encoding Sans-IO |
+| `replication::agent` | 28 | 96.04% | Orquestração de replicação |
+| `replication::merkle` | 40 | 98.67% | Anti-entropia Merkle tree |
+| `replication::mdns` | 25 | 100.00% | Auto-descoberta mDNS |
 
 ### Testes por Camada (Arquitetura Hexagonal)
 
@@ -505,7 +509,7 @@ cargo test -- --test-threads=1
 
 ### Detalhes dos Testes de Infraestrutura
 
-#### Testes do Circuit Breaker (22 testes)
+#### Testes do Circuit Breaker (24 testes)
 
 ```bash
 cargo test infrastructure::circuit_breaker
@@ -528,7 +532,7 @@ cargo test infrastructure::circuit_breaker
 | `test_get_metrics` | Recuperação de métricas |
 | `test_concurrent_record` | Operações thread-safe |
 
-#### Testes do Rate Limiter (14 testes)
+#### Testes do Rate Limiter (24 testes)
 
 ```bash
 cargo test infrastructure::rate_limiter
@@ -548,7 +552,7 @@ cargo test infrastructure::rate_limiter
 | `test_refill_over_time` | Reposição de tokens |
 | `test_concurrent_access` | Operações thread-safe |
 
-#### Testes do Health Checker (17 testes)
+#### Testes do Health Checker (41 testes)
 
 ```bash
 cargo test infrastructure::health_checker
@@ -567,8 +571,33 @@ cargo test infrastructure::health_checker
 | `test_on_health_change_callback` | Notificações de mudança |
 | `test_check_backend_success` | Check de backend OK |
 | `test_check_backend_failure` | Check de backend falha |
+| `test_ipv6_backend_is_probed` | Endereço IPv6 recebe colchetes na sonda |
+| `test_check_round_tracks_outage_recovery_and_removal` | Queda, limiar, recuperação e remoção da configuração |
 
-#### Testes do Connection Pool (17 testes)
+#### Testes de Failover
+
+```bash
+cargo test backend_connector
+cargo test health_aware_backend_repo
+```
+
+| Teste | Descrição |
+|-------|-----------|
+| `test_refused_backend_fails_over_and_rebinds_client` | O próximo backend atende e o cliente permanece nele |
+| `test_silent_backend_times_out_and_fails_over` | Um servidor desligado é abandonado após o timeout |
+| `test_gives_up_after_max_attempts` | O limite de tentativas é respeitado |
+| `test_returns_none_when_all_backends_fail` | Sem laço infinito quando tudo está fora |
+| `test_probe_result_overrides_database_only_downwards` | A sonda nunca religa um backend drenado |
+
+A versão ponta a ponta usa o binário real, derruba e religa backends e cobre TCP, TLS, IPv4 e IPv6:
+
+```bash
+task local:failover
+```
+
+Veja [Failover](./internals/failover#verificando) para a saída esperada.
+
+#### Testes do Connection Pool (36 testes)
 
 ```bash
 cargo test infrastructure::connection_pool
@@ -587,7 +616,7 @@ cargo test infrastructure::connection_pool
 | `test_pooled_connection_is_expired` | Verificação de lifetime |
 | `test_pooled_connection_is_idle_expired` | Verificação de idle timeout |
 
-#### Testes do Graceful Shutdown (11 testes)
+#### Testes do Graceful Shutdown (20 testes)
 
 ```bash
 cargo test infrastructure::shutdown
@@ -605,7 +634,7 @@ cargo test infrastructure::shutdown
 | `test_wait_for_drain_with_connections` | Aguarda drenagem |
 | `test_wait_for_drain_timeout` | Comportamento de timeout |
 
-#### Testes do Config Watcher (17 testes)
+#### Testes do Config Watcher (29 testes)
 
 ```bash
 cargo test infrastructure::config_watcher
@@ -672,7 +701,9 @@ open target/llvm-cov/html/index.html
 
 ### Resultados de Cobertura
 
-**Cobertura Final: 98.71%** (7.159 linhas, 98.98% cobertura de linhas)
+**Cobertura na v0.4.0: 98.71%** (7.159 linhas, 98.98% cobertura de linhas)
+
+> As tabelas abaixo são a medição nightly da v0.4.0, anterior ao failover. Para os números atuais por módulo, veja [Testes por Módulo](#testes-por-módulo).
 
 > **Nota**: Cobertura medida com `cargo +nightly llvm-cov` para habilitar atributos `coverage(off)` em código de I/O.
 
@@ -712,7 +743,6 @@ open target/llvm-cov/html/index.html
 
 | Arquivo | Linhas | Cobertas | Cobertura |
 |---------|--------|----------|-----------|
-| `adapters/outbound/replication_backend_repo.rs` | 677 | 676 | 99.85% |
 | `adapters/outbound/sqlite_backend_repo.rs` | 404 | 401 | 99.26% |
 | `adapters/outbound/prometheus_metrics_store.rs` | 307 | 303 | 98.70% |
 | `adapters/outbound/maxmind_geo_resolver.rs` | 145 | 139 | 95.86% |

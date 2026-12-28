@@ -10,17 +10,17 @@ Este guia cobre o deployment do edgeProxy usando Docker e Docker Compose para am
 
 ```bash
 # Build e iniciar ambiente multi-região
-task docker-build
-task docker-up
+task docker:build
+task docker:up
 
 # Executar testes
-task docker-test
+task docker:test
 
 # Ver logs
-task docker-logs
+task docker:logs
 
 # Parar ambiente
-task docker-down
+task docker:down
 ```
 
 ## Dockerfile
@@ -252,7 +252,7 @@ done
 
 ```bash
 # Suite completa de testes
-task docker-test
+task docker:test
 
 # Teste manual
 docker compose exec pop-sa /bin/sh

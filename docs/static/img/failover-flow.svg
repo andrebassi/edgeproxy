@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640">
+  <defs>
+    <linearGradient id="clientGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#8B5CF6;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#7C3AED;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="proxyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#3B82F6;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2563EB;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="aliveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#10B981;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#059669;stop-opacity:1" />
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.15"/>
+    </filter>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#94A3B8"/>
+    </marker>
+    <marker id="arrowGreen" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#10B981"/>
+    </marker>
+    <marker id="arrowRed" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#EF4444"/>
+    </marker>
+    <linearGradient id="downGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#EF4444;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#DC2626;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+
+  <rect width="900" height="640" fill="#0f172a" rx="12"/>
+  <text x="450" y="35" text-anchor="middle" fill="white" font-family="system-ui" font-size="20" font-weight="600">Failover - Sequence Flow</text>
+  <g filter="url(#shadow)">
+    <rect x="80" y="55" width="100" height="40" rx="8" fill="url(#clientGrad)"/>
+    <text x="130" y="80" text-anchor="middle" fill="white" font-family="system-ui" font-size="13" font-weight="600">Client</text>
+  </g>
+  <line x1="130" y1="95" x2="130" y2="600" stroke="#8B5CF6" stroke-width="2" stroke-dasharray="5,5"/>
+  <g filter="url(#shadow)">
+    <rect x="310" y="55" width="120" height="40" rx="8" fill="url(#proxyGrad)"/>
+    <text x="370" y="80" text-anchor="middle" fill="white" font-family="system-ui" font-size="13" font-weight="600">edgeProxy</text>
+  </g>
+  <line x1="370" y1="95" x2="370" y2="600" stroke="#3B82F6" stroke-width="2" stroke-dasharray="5,5"/>
+  <g filter="url(#shadow)">
+    <rect x="530" y="55" width="120" height="40" rx="8" fill="url(#downGrad)"/>
+    <text x="590" y="80" text-anchor="middle" fill="white" font-family="system-ui" font-size="13" font-weight="600">vps-a (fails)</text>
+  </g>
+  <line x1="590" y1="95" x2="590" y2="600" stroke="#EF4444" stroke-width="2" stroke-dasharray="5,5"/>
+  <g filter="url(#shadow)">
+    <rect x="740" y="55" width="100" height="40" rx="8" fill="url(#aliveGrad)"/>
+    <text x="790" y="80" text-anchor="middle" fill="white" font-family="system-ui" font-size="13" font-weight="600">vps-b</text>
+  </g>
+  <line x1="790" y1="95" x2="790" y2="600" stroke="#10B981" stroke-width="2" stroke-dasharray="5,5"/>
+  <rect x="20" y="115" width="860" height="165" rx="6" fill="#1E293B" fill-opacity="0.5"/>
+  <text x="35" y="135" fill="#F97316" font-family="system-ui" font-size="12" font-weight="600">1. Connect retry: vps-a just died, not detected yet</text>
+  <line x1="140" y1="165" x2="358" y2="165" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <text x="250" y="158" text-anchor="middle" fill="#94A3B8" font-family="system-ui" font-size="11">New connection</text>
+  <line x1="380" y1="185" x2="578" y2="185" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <text x="480" y="178" text-anchor="middle" fill="#94A3B8" font-family="system-ui" font-size="11">Connect (best score)</text>
+  <line x1="580" y1="210" x2="382" y2="210" stroke="#EF4444" stroke-width="2" marker-end="url(#arrowRed)" stroke-dasharray="4,2"/>
+  <text x="480" y="203" text-anchor="middle" fill="#EF4444" font-family="system-ui" font-size="11">Refused, or 3s silence</text>
+  <line x1="380" y1="240" x2="778" y2="240" stroke="#10B981" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <text x="480" y="233" text-anchor="middle" fill="#10B981" font-family="system-ui" font-size="11">Retry, excluding vps-a</text>
+  <line x1="360" y1="262" x2="142" y2="262" stroke="#10B981" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <text x="250" y="255" text-anchor="middle" fill="#10B981" font-family="system-ui" font-size="11">Served by vps-b</text>
+  <rect x="20" y="290" width="860" height="130" rx="6" fill="#1E293B" fill-opacity="0.5"/>
+  <text x="35" y="310" fill="#EF4444" font-family="system-ui" font-size="12" font-weight="600">2. Health check: 3 failed probes, every 5s</text>
+  <line x1="380" y1="340" x2="578" y2="340" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <text x="480" y="333" text-anchor="middle" fill="#94A3B8" font-family="system-ui" font-size="11">Probe x3</text>
+  <line x1="580" y1="365" x2="382" y2="365" stroke="#EF4444" stroke-width="2" marker-end="url(#arrowRed)" stroke-dasharray="4,2"/>
+  <text x="480" y="358" text-anchor="middle" fill="#EF4444" font-family="system-ui" font-size="11">No answer</text>
+  <rect x="215" y="382" width="310" height="26" rx="4" fill="#0F172A" stroke="#EF4444" stroke-width="1"/>
+  <text x="370" y="399" text-anchor="middle" fill="#EF4444" font-family="system-ui" font-size="11">vps-a unhealthy: out of the candidate list</text>
+  <rect x="20" y="430" width="860" height="65" rx="6" fill="#1E293B" fill-opacity="0.5"/>
+  <text x="35" y="450" fill="#10B981" font-family="system-ui" font-size="12" font-weight="600">3. While vps-a is down</text>
+  <line x1="140" y1="478" x2="358" y2="478" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <text x="250" y="471" text-anchor="middle" fill="#94A3B8" font-family="system-ui" font-size="11">New connection</text>
+  <line x1="380" y1="478" x2="778" y2="478" stroke="#10B981" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <text x="480" y="471" text-anchor="middle" fill="#10B981" font-family="system-ui" font-size="11">Straight to vps-b</text>
+  <rect x="20" y="505" width="860" height="95" rx="6" fill="#1E293B" fill-opacity="0.5"/>
+  <text x="35" y="525" fill="#10B981" font-family="system-ui" font-size="12" font-weight="600">4. Recovery: 2 successful probes</text>
+  <line x1="380" y1="545" x2="578" y2="545" stroke="#94A3B8" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <text x="480" y="538" text-anchor="middle" fill="#94A3B8" font-family="system-ui" font-size="11">Probe x2</text>
+  <line x1="580" y1="565" x2="382" y2="565" stroke="#10B981" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <text x="480" y="558" text-anchor="middle" fill="#10B981" font-family="system-ui" font-size="11">Accepts</text>
+  <rect x="215" y="572" width="310" height="22" rx="4" fill="#0F172A" stroke="#10B981" stroke-width="1"/>
+  <text x="370" y="587" text-anchor="middle" fill="#10B981" font-family="system-ui" font-size="11">vps-a healthy: back in the candidate list</text>
+</svg>

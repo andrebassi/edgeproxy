@@ -19,7 +19,7 @@ This guide covers installation, building from source, and running edgeProxy loca
 - **Docker & Docker Compose** - For containerized deployment
 
 :::info GeoIP Included
-The MaxMind GeoLite2 database is **embedded in the binary** - no external download required.
+The MaxMind GeoLite2 database is **embedded in the binary** - release binaries need no external download. To **build from source**, the file must be in the project root (see below), because it is not versioned in Git.
 :::
 
 ## Installation
@@ -31,11 +31,15 @@ The MaxMind GeoLite2 database is **embedded in the binary** - no external downlo
 git clone https://github.com/andrebassi/edgeproxy.git
 cd edgeproxy
 
+# Download the GeoIP database that is embedded at build time
+curl -fL -o GeoLite2-Country.mmdb \
+  https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-Country.mmdb
+
 # Build release binary
 task build:release
 
-# Verify installation
-./target/release/edge-proxy --help
+# Verify the build
+ls -lh ./target/release/edge-proxy
 ```
 
 ### Using Docker
@@ -70,6 +74,7 @@ CREATE TABLE backends (
     id TEXT PRIMARY KEY,
     app TEXT,
     region TEXT,          -- "sa", "us", "eu"
+    country TEXT,         -- "BR", "US", "DE"
     wg_ip TEXT,           -- Backend IP (WireGuard)
     port INTEGER,
     healthy INTEGER,      -- 0 or 1
@@ -84,10 +89,10 @@ CREATE TABLE backends (
 
 ```bash
 # Run with default configuration (region=sa, port=8080)
-task run:dev
+task run:default
 
 # Or with custom settings
-EDGEPROXY_REGION=us EDGEPROXY_LISTEN_ADDR=0.0.0.0:9000 task run:dev
+EDGEPROXY_REGION=us EDGEPROXY_LISTEN_ADDR=0.0.0.0:9000 task run:default
 ```
 
 ### 3. Test Connection
@@ -106,8 +111,8 @@ echo "Hello" | nc localhost 8080
 ### Unit Tests
 
 ```bash
-# Run all tests (485 tests)
-task test:all
+# Run all tests (888 unit + 35 integration)
+task test:unit
 
 # Run with coverage
 task test:coverage
@@ -125,6 +130,16 @@ task run:sa
 # Terminal 3: Run tests
 task local:test
 ```
+
+### Failover Test
+
+Kills and restarts two local backends with the proxy running, and fails if any request goes to the wrong place:
+
+```bash
+task local:failover
+```
+
+See [Failover](./internals/failover) for what each step proves.
 
 ### Docker Tests
 
@@ -154,7 +169,7 @@ Run `task --list` to see all available tasks. Main categories:
 
 | Task | Description |
 |------|-------------|
-| `task run:dev` | Run with default config |
+| `task run:default` | Run with default config |
 | `task run:sa` | Run as SA POP |
 | `task run:us` | Run as US POP |
 | `task run:eu` | Run as EU POP |
@@ -163,7 +178,7 @@ Run `task --list` to see all available tasks. Main categories:
 
 | Task | Description |
 |------|-------------|
-| `task test:all` | Run all unit tests |
+| `task test:unit` | Run all unit tests |
 | `task test:coverage` | Run with coverage report |
 
 ### Database
@@ -171,7 +186,7 @@ Run `task --list` to see all available tasks. Main categories:
 | Task | Description |
 |------|-------------|
 | `task db:init` | Initialize routing.db |
-| `task db:reset` | Reset to initial state |
+| `task local:db-reset` | Reset to initial state |
 
 ### Docker
 

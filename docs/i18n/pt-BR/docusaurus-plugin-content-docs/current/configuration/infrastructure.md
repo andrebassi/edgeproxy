@@ -4,14 +4,29 @@ sidebar_position: 7
 
 # Componentes de Infraestrutura
 
-O edgeProxy inclui componentes de infraestrutura prontos para produção para confiabilidade e observabilidade.
+O edgeProxy inclui componentes de infraestrutura para confiabilidade e observabilidade.
+
+:::caution Estado da integração
+Apenas os **Health Checks Ativos** estão ligados ao binário `edge-proxy`. Os demais componentes desta página estão implementados e testados como módulos da biblioteca, mas o `main.rs` ainda não os utiliza: definir as variáveis de ambiente deles **não tem efeito** no binário.
+
+| Componente | Usado pelo `edge-proxy` |
+|------------|-------------------------|
+| Health Checks Ativos | Sim, habilitado por padrão |
+| Graceful Shutdown | Apenas biblioteca |
+| Rate Limiting | Apenas biblioteca |
+| Circuit Breaker | Apenas biblioteca |
+| Connection Pooling | Apenas biblioteca |
+| Métricas Prometheus | Apenas biblioteca |
+| Hot Reload de Configuração | Apenas biblioteca (o reload do `routing.db` é separado e ativo) |
+| Repositório PostgreSQL | Apenas biblioteca |
+:::
 
 ## Graceful Shutdown
 
 Trata sinais SIGTERM e Ctrl+C, permitindo que conexões em andamento completem antes do shutdown.
 
 ```rust
-use edgeproxy::infrastructure::{ShutdownController, shutdown_signal};
+use edge_proxy::infrastructure::{ShutdownController, shutdown_signal};
 
 // Criar controller
 let shutdown = ShutdownController::new();
@@ -50,7 +65,7 @@ shutdown.wait_for_drain(Duration::from_secs(30)).await;
 Rate limiting por token bucket por IP do cliente para prevenir abuso.
 
 ```rust
-use edgeproxy::infrastructure::{RateLimiter, RateLimitConfig};
+use edge_proxy::infrastructure::{RateLimiter, RateLimitConfig};
 
 let limiter = RateLimiter::new(RateLimitConfig {
     max_requests: 100,        // Requisições por janela
@@ -95,7 +110,7 @@ Algoritmo Token Bucket:
 Previne falhas em cascata bloqueando temporariamente requisições para backends com falha.
 
 ```rust
-use edgeproxy::infrastructure::{CircuitBreaker, CircuitBreakerConfig};
+use edge_proxy::infrastructure::{CircuitBreaker, CircuitBreakerConfig};
 
 let breaker = CircuitBreaker::new(CircuitBreakerConfig {
     failure_threshold: 5,     // Falhas antes de abrir
@@ -150,32 +165,24 @@ Closed ────────────────────────�
 
 ## Health Checks Ativos
 
-Monitora proativamente a saúde dos backends com probes TCP ou HTTP.
+Monitora proativamente a saúde dos backends com probes TCP ou HTTP e retira da rota quem falha. Veja [Failover](../internals/failover) para o comportamento completo.
 
 ```rust
-use edgeproxy::infrastructure::{HealthChecker, HealthCheckConfig, HealthCheckType};
+use edge_proxy::infrastructure::{HealthChecker, HealthCheckConfig, HealthCheckType};
 
-let checker = HealthChecker::new(
-    "backend-1".to_string(),
-    "10.50.1.1:8080".to_string(),
-    HealthCheckConfig {
-        check_type: HealthCheckType::Http {
-            path: "/health".to_string(),
-            expected_status: 200,
-        },
-        interval: Duration::from_secs(5),
-        timeout: Duration::from_secs(2),
-        healthy_threshold: 2,
-        unhealthy_threshold: 3,
-    },
-);
+let checker = Arc::new(HealthChecker::new(HealthCheckConfig {
+    check_type: HealthCheckType::Http { path: "/health".to_string() },
+    interval: Duration::from_secs(5),
+    timeout: Duration::from_secs(2),
+    healthy_threshold: 2,
+    unhealthy_threshold: 3,
+}));
 
-// Iniciar health checks em background
-checker.start();
+// Iniciar health checks em background (lê o repositório sem filtro)
+checker.clone().start(backend_repo.clone());
 
 // Obter status atual
-let status = checker.status();
-println!("Backend saudável: {}", status.is_healthy);
+println!("Backend saudável: {}", checker.is_healthy("sa-node-1").await);
 ```
 
 ### Tipos de Check
@@ -189,7 +196,7 @@ println!("Backend saudável: {}", status.is_healthy);
 
 | Variável | Padrão | Descrição |
 |----------|--------|-----------|
-| `EDGEPROXY_HEALTH_CHECK_ENABLED` | `false` | Habilitar health checks ativos |
+| `EDGEPROXY_HEALTH_CHECK_ENABLED` | `true` | Habilitar health checks ativos |
 | `EDGEPROXY_HEALTH_CHECK_INTERVAL_SECS` | `5` | Intervalo de check |
 | `EDGEPROXY_HEALTH_CHECK_TIMEOUT_SECS` | `2` | Timeout do check |
 | `EDGEPROXY_HEALTH_CHECK_TYPE` | `tcp` | Tipo de check: `tcp` ou `http` |
@@ -204,7 +211,7 @@ println!("Backend saudável: {}", status.is_healthy);
 Reutiliza conexões TCP para backends para melhorar performance.
 
 ```rust
-use edgeproxy::infrastructure::{ConnectionPool, PoolConfig};
+use edge_proxy::infrastructure::{ConnectionPool, PoolConfig};
 
 let pool = ConnectionPool::new(PoolConfig {
     max_connections_per_backend: 10,
@@ -243,7 +250,7 @@ let conn = pool.acquire("backend-1", "10.50.1.1:8080").await?;
 Exporta métricas em formato Prometheus para monitoramento e alertas.
 
 ```rust
-use edgeproxy::adapters::outbound::PrometheusMetricsStore;
+use edge_proxy::adapters::outbound::PrometheusMetricsStore;
 
 let metrics = PrometheusMetricsStore::new();
 
@@ -296,7 +303,7 @@ scrape_configs:
 Monitora arquivos de configuração por mudanças e recarrega sem reiniciar.
 
 ```rust
-use edgeproxy::infrastructure::{ConfigWatcher, ConfigChange};
+use edge_proxy::infrastructure::{ConfigWatcher, ConfigChange};
 
 let watcher = ConfigWatcher::new(Duration::from_secs(5));
 
@@ -348,7 +355,7 @@ O seguinte pode ser alterado sem reiniciar:
 Armazenamento de backends pronto para produção usando PostgreSQL.
 
 ```rust
-use edgeproxy::adapters::outbound::{PostgresBackendRepository, PostgresConfig};
+use edge_proxy::adapters::outbound::{PostgresBackendRepository, PostgresConfig};
 
 let repo = PostgresBackendRepository::new(PostgresConfig {
     url: "postgres://user:pass@localhost:5432/edgeproxy".to_string(),
@@ -408,16 +415,13 @@ CREATE INDEX idx_backends_region ON backends(region) WHERE deleted = 0;
 
 ## Exemplo de Configuração de Produção
 
-Exemplo completo com todos os componentes de infraestrutura habilitados:
+Exemplo apenas com as configurações que o binário lê:
 
 ```bash
 # Core
 export EDGEPROXY_LISTEN_ADDR="0.0.0.0:8080"
 export EDGEPROXY_REGION="sa"
-
-# PostgreSQL Backend
-export EDGEPROXY_POSTGRES_ENABLED=true
-export EDGEPROXY_POSTGRES_URL="postgres://edgeproxy:secret@postgres:5432/edgeproxy"
+export EDGEPROXY_DB_PATH="/data/routing.db"
 
 # TLS
 export EDGEPROXY_TLS_ENABLED=true
@@ -425,35 +429,10 @@ export EDGEPROXY_TLS_LISTEN_ADDR="0.0.0.0:8443"
 export EDGEPROXY_TLS_CERT="/etc/ssl/edgeproxy.crt"
 export EDGEPROXY_TLS_KEY="/etc/ssl/edgeproxy.key"
 
-# API
-export EDGEPROXY_API_ENABLED=true
-export EDGEPROXY_API_LISTEN_ADDR="0.0.0.0:8081"
-
-# Rate Limiting
-export EDGEPROXY_RATE_LIMIT_ENABLED=true
-export EDGEPROXY_RATE_LIMIT_MAX_REQUESTS=1000
-export EDGEPROXY_RATE_LIMIT_BURST=50
-
-# Circuit Breaker
-export EDGEPROXY_CIRCUIT_BREAKER_ENABLED=true
-export EDGEPROXY_CIRCUIT_FAILURE_THRESHOLD=5
-export EDGEPROXY_CIRCUIT_TIMEOUT_SECS=30
-
 # Health Checks
-export EDGEPROXY_HEALTH_CHECK_ENABLED=true
 export EDGEPROXY_HEALTH_CHECK_TYPE=http
 export EDGEPROXY_HEALTH_CHECK_PATH=/health
-
-# Connection Pooling
-export EDGEPROXY_POOL_ENABLED=true
-export EDGEPROXY_POOL_MAX_PER_BACKEND=20
-
-# Prometheus Metrics
-export EDGEPROXY_METRICS_ENABLED=true
-export EDGEPROXY_METRICS_LISTEN_ADDR="0.0.0.0:9090"
-
-# Graceful Shutdown
-export EDGEPROXY_SHUTDOWN_TIMEOUT_SECS=60
+export EDGEPROXY_HEALTH_CHECK_INTERVAL_SECS=5
 
 ./edge-proxy
 ```

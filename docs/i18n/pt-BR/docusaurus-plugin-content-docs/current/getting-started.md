@@ -19,7 +19,7 @@ Este guia cobre instalação, build a partir do código fonte e execução do ed
 - **Docker & Docker Compose** - Para deployment containerizado
 
 :::info GeoIP Incluído
-O banco de dados MaxMind GeoLite2 está **embeddado no binário** - nenhum download externo necessário.
+O banco de dados MaxMind GeoLite2 está **embutido no binário** - os binários de release não exigem download externo. Para **compilar do código fonte**, o arquivo precisa estar na raiz do projeto (veja abaixo), porque não é versionado no Git.
 :::
 
 ## Instalação
@@ -31,11 +31,15 @@ O banco de dados MaxMind GeoLite2 está **embeddado no binário** - nenhum downl
 git clone https://github.com/andrebassi/edgeproxy.git
 cd edgeproxy
 
+# Baixar o banco GeoIP que é embutido no build
+curl -fL -o GeoLite2-Country.mmdb \
+  https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-Country.mmdb
+
 # Build do binário release
 task build:release
 
-# Verificar instalação
-./target/release/edge-proxy --help
+# Verificar o build
+ls -lh ./target/release/edge-proxy
 ```
 
 ### Usando Docker
@@ -70,6 +74,7 @@ CREATE TABLE backends (
     id TEXT PRIMARY KEY,
     app TEXT,
     region TEXT,          -- "sa", "us", "eu"
+    country TEXT,         -- "BR", "US", "DE"
     wg_ip TEXT,           -- IP do Backend (WireGuard)
     port INTEGER,
     healthy INTEGER,      -- 0 ou 1
@@ -84,10 +89,10 @@ CREATE TABLE backends (
 
 ```bash
 # Executar com configuração padrão (region=sa, port=8080)
-task run:dev
+task run:default
 
 # Ou com configurações customizadas
-EDGEPROXY_REGION=us EDGEPROXY_LISTEN_ADDR=0.0.0.0:9000 task run:dev
+EDGEPROXY_REGION=us EDGEPROXY_LISTEN_ADDR=0.0.0.0:9000 task run:default
 ```
 
 ### 3. Testar Conexão
@@ -106,8 +111,8 @@ echo "Olá" | nc localhost 8080
 ### Testes Unitários
 
 ```bash
-# Executar todos os testes (485 testes)
-task test:all
+# Executar todos os testes (888 de unidade + 35 de integração)
+task test:unit
 
 # Executar com cobertura
 task test:coverage
@@ -125,6 +130,16 @@ task run:sa
 # Terminal 3: Executar testes
 task local:test
 ```
+
+### Teste de Failover
+
+Derruba e religa dois backends locais com o proxy no ar, e falha se alguma requisição for ao lugar errado:
+
+```bash
+task local:failover
+```
+
+Veja [Failover](./internals/failover) para entender o que cada etapa prova.
 
 ### Testes Docker
 
@@ -154,7 +169,7 @@ Execute `task --list` para ver todas as tasks disponíveis. Principais categoria
 
 | Task | Descrição |
 |------|-----------|
-| `task run:dev` | Executar com config padrão |
+| `task run:default` | Executar com config padrão |
 | `task run:sa` | Executar como POP SA |
 | `task run:us` | Executar como POP US |
 | `task run:eu` | Executar como POP EU |
@@ -163,7 +178,7 @@ Execute `task --list` para ver todas as tasks disponíveis. Principais categoria
 
 | Task | Descrição |
 |------|-----------|
-| `task test:all` | Executar todos os testes unitários |
+| `task test:unit` | Executar todos os testes unitários |
 | `task test:coverage` | Executar com relatório de cobertura |
 
 ### Database
@@ -171,7 +186,7 @@ Execute `task --list` para ver todas as tasks disponíveis. Principais categoria
 | Task | Descrição |
 |------|-----------|
 | `task db:init` | Inicializar routing.db |
-| `task db:reset` | Resetar para estado inicial |
+| `task local:db-reset` | Resetar para estado inicial |
 
 ### Docker
 

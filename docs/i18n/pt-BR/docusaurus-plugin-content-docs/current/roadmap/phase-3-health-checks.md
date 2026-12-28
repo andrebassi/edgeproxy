@@ -6,63 +6,35 @@ sidebar_position: 3
 
 **Objetivo**: Monitoramento proativo de saúde ao invés de detecção reativa de falhas.
 
-## Estado Atual (Passivo)
+:::tip Status: entregue em parte
+Sondas TCP e HTTP, retirada e retorno automáticos de backends e retry de conexão estão disponíveis e habilitados por padrão. Veja [Failover](../internals/failover).
+:::
 
-```rust
-// Detecta falha apenas quando conexão falha
-match TcpStream::connect(backend).await {
-    Ok(stream) => use_backend(stream),
-    Err(_) => mark_unhealthy(backend), // Tarde demais!
-}
-```
+## O que Mudou
 
-## Estado Alvo (Ativo + Passivo)
-
-```rust
-// Verificador de saúde em background
-async fn health_checker(backends: Vec<Backend>) {
-    loop {
-        for backend in &backends {
-            let health = check_health(backend).await;
-            update_health_status(backend, health);
-        }
-        sleep(Duration::from_secs(5)).await;
-    }
-}
-
-async fn check_health(backend: &Backend) -> HealthStatus {
-    // Verificação TCP
-    let tcp_ok = tcp_connect(backend, timeout).await.is_ok();
-
-    // Verificação HTTP (se aplicável)
-    let http_ok = http_get(backend, "/health").await
-        .map(|r| r.status().is_success())
-        .unwrap_or(false);
-
-    // Medição de RTT
-    let rtt = measure_rtt(backend).await;
-
-    HealthStatus { tcp_ok, http_ok, rtt }
-}
-```
+| Situação | Antes | Agora |
+|----------|-------|-------|
+| O backend cai | Continuava recebendo tráfego até alguém definir `healthy=0` | Sai da rota após 3 sondas com falha |
+| O cliente conecta antes da detecção | Conexão encerrada | O próximo backend é tentado |
+| O backend se recupera | Manual | Volta após 2 sondas com sucesso |
 
 ## Tipos de Health Check
 
-| Tipo | Protocolo | Verificação | Frequência |
-|------|-----------|-------------|------------|
-| **TCP** | L4 | Porta aberta | 5s |
-| **HTTP** | L7 | GET /health retorna 2xx | 10s |
-| **gRPC** | L7 | grpc.health.v1.Health | 10s |
-| **Custom** | Qualquer | Script definido pelo usuário | Configurável |
+| Tipo | Protocolo | Verificação | Status |
+|------|-----------|-------------|--------|
+| **TCP** | L4 | Porta aberta | Disponível |
+| **HTTP** | L7 | GET retorna 2xx | Disponível |
+| **gRPC** | L7 | grpc.health.v1.Health | Planejado |
+| **Custom** | Qualquer | Script definido pelo usuário | Planejado |
 
-## Benefícios
+## O que Falta
 
-- **Detecção proativa**: Saber antes dos usuários reclamarem
-- **Degradação gradual**: Soft limit antes de falha hard
-- **Roteamento baseado em RTT**: Rotear para backend mais rápido
-- **Integração com alertas**: Notificar em mudanças de saúde
+- **Roteamento baseado em RTT**: Rotear para o backend mais rápido, usando a latência que as sondas já medem
+- **Configuração por backend**: Hoje o tipo de sonda, o path e os intervalos valem para todos os backends
+- **Integração com alertas**: Notificar mudanças de saúde; hoje elas só vão para o log
 
 ## Relacionado
 
+- [Failover](../internals/failover)
 - [Visão Geral do Roadmap](../roadmap/)
 - [Fase 2: Anycast BGP](./phase-2-anycast-bgp)

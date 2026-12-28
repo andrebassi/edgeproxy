@@ -10,12 +10,12 @@ edgeProxy is configured entirely through environment variables. This section cov
 
 | Section | Description |
 |---------|-------------|
-| [Environment Variables](./environment-variables) | Core settings, TLS, DNS, API |
+| [Environment Variables](./environment-variables) | Core settings, health checks, TLS, DNS, API |
 | [Database Schema](./database-schema) | Backend routing table structure |
 | [Internal DNS](./dns-server) | Geo-aware `.internal` domain resolution |
 | [Auto-Discovery API](./auto-discovery-api) | Dynamic backend registration |
 | [Built-in Replication](./replication) | Distributed SQLite sync (SWIM + QUIC) |
-| [Infrastructure Components](./infrastructure) | Rate limiting, circuit breaker, metrics |
+| [Infrastructure Components](./infrastructure) | Health checks, rate limiting, circuit breaker, metrics |
 
 ## Quick Start
 

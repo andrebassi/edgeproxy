@@ -187,23 +187,24 @@ impl DashMapBindingRepository {
 
 ### 4. Backend Failure
 
-If the bound backend becomes unhealthy:
+The binding is dropped in two situations: the health check marked the backend unhealthy, or the connection attempt just failed. In the second case the backend is also **excluded** from the new choice, otherwise it could be picked again:
 
 ```rust
 // application/proxy_service.rs
 if let Some(binding) = self.binding_repo.get(&client_key).await {
-    // Check backend health via repository
     if let Some(backend) = self.backend_repo.get_by_id(&binding.backend_id).await {
-        if backend.healthy {
+        if backend.healthy && !excluded_ids.contains(&backend.id) {
             return Some(backend);
         }
     }
 
-    // Backend unhealthy or gone - remove binding
+    // Backend unhealthy, gone or just failed - remove binding
     self.binding_repo.remove(&client_key).await;
     // Fall through to LoadBalancer...
 }
 ```
+
+When the original backend recovers, clients that moved **stay where they are**. Moving them back would break the session they have just established. See [Failover](./failover) for the complete flow.
 
 ## Flow Diagram
 
@@ -339,8 +340,8 @@ Client → POP-US → us-node-1 (different binding!)
 
 If a backend is removed from routing.db:
 
-1. Existing bindings remain until TTL
-2. Next connection fails backend health check
+1. The backend leaves the list on the next reload
+2. On the client's next connection the binding points to a backend that no longer exists
 3. Binding removed, new backend selected
 
 ## Monitoring
@@ -378,5 +379,6 @@ ps -o rss= -p $(pgrep edge-proxy)
 ## Next Steps
 
 - [Load Balancer](./load-balancer) - Backend selection algorithm
+- [Failover](./failover) - What happens when a backend goes down
 - [Architecture](../architecture) - System overview
 - [Configuration](../configuration) - All options

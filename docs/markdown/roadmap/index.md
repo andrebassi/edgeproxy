@@ -38,11 +38,11 @@ edgeProxy follows proven patterns from production edge platforms:
 | **Private Network** | WireGuard IPv4 | WireGuard IPv6 (6PN) |
 | **Service Discovery** | Static (manual) | Dynamic (auto-register) |
 | **Internal DNS** | None | .internal domains |
-| **Health Checks** | Passive | Active + Passive |
+| **Health Checks** | Active + connect retry | Active + RTT-based routing |
 
 ---
 
-## Completed Features (v0.2.0)
+## Completed Features
 
 The following features have been implemented and are documented in [Configuration](../configuration):
 
@@ -52,7 +52,8 @@ The following features have been implemented and are documented in [Configuratio
 | **Internal DNS** | Geo-aware `.internal` domain resolution | [DNS Server](../configuration/dns-server) |
 | **Auto-Discovery API** | Dynamic backend registration/deregistration | [Auto-Discovery API](../configuration/auto-discovery-api) |
 | **Built-in Replication** | Distributed SQLite replication across POPs (SWIM + QUIC) | [Built-in Replication](../configuration/replication) |
-| **490 Unit Tests** | Comprehensive test coverage | [Testing](../testing) |
+| **Active Failover** | TCP/HTTP health checks and connect retry on TCP and TLS | [Failover](../internals/failover) |
+| **888 Unit Tests** | Comprehensive test coverage | [Testing](../testing) |
 
 ---
 
@@ -62,7 +63,7 @@ The following features have been implemented and are documented in [Configuratio
 |-------|-------------|--------|
 | [Phase 1: IPv6 (6PN)](./phase-1-ipv6) | IPv6 private network | Planned |
 | [Phase 2: Anycast BGP](./phase-2-anycast-bgp) | BGP-based traffic routing | Planned |
-| [Phase 3: Health Checks](./phase-3-health-checks) | Active health monitoring | Planned |
+| [Phase 3: Health Checks](./phase-3-health-checks) | Active health monitoring | Partial: TCP and HTTP probes done |
 
 ---
 

@@ -12,6 +12,7 @@ slug: /
 
 - **Geo-Aware Routing**: Routes clients to the nearest regional backend using MaxMind GeoIP
 - **Client Affinity**: Sticky sessions with configurable TTL ensure consistent backend assignment
+- **Automatic Failover**: Active health checks plus connect retry keep clients off failed backends, with no configuration
 - **Weighted Load Balancing**: Intelligent scoring based on region, load, and backend weight
 - **Soft/Hard Limits**: Graceful degradation with connection limits per backend
 - **Dynamic Configuration**: Hot-reload routing database without restart
@@ -39,13 +40,14 @@ git clone https://github.com/andrebassi/edgeproxy.git
 cd edgeproxy
 
 # Build and run
-task build
-task run
+task build:release
+task db:init
+task run:release
 
 # Or with Docker
-task docker-build
-task docker-up
-task docker-test
+task docker:build
+task docker:up
+task docker:test
 ```
 
 ## Technology Stack
@@ -63,6 +65,7 @@ task docker-test
 
 - [Getting Started](./getting-started) - Installation and first run
 - [Architecture](./architecture) - Deep dive into system design
+- [Failover](./internals/failover) - What happens when a backend goes down
 - [Configuration](./configuration) - Environment variables and options
 - [Docker Deployment](./deployment/docker) - Container-based deployment
 - [Benchmark Results](./benchmark) - Performance tests across 9 global regions

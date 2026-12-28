@@ -38,11 +38,11 @@ O edgeProxy segue padrões comprovados de plataformas edge em produção:
 | **Rede Privada** | WireGuard IPv4 | WireGuard IPv6 (6PN) |
 | **Service Discovery** | Estático (manual) | Dinâmico (auto-registro) |
 | **DNS Interno** | Nenhum | domínios .internal |
-| **Health Checks** | Passivo | Ativo + Passivo |
+| **Health Checks** | Ativo + retry de conexão | Ativo + roteamento por RTT |
 
 ---
 
-## Funcionalidades Completadas (v0.2.0)
+## Funcionalidades Completadas
 
 As seguintes funcionalidades foram implementadas e estão documentadas em [Configuração](../configuration):
 
@@ -52,7 +52,8 @@ As seguintes funcionalidades foram implementadas e estão documentadas em [Confi
 | **DNS Interno** | Resolução de domínios `.internal` geo-aware | [Servidor DNS](../configuration/dns-server) |
 | **API de Auto-Discovery** | Registro/desregistro dinâmico de backends | [API de Auto-Discovery](../configuration/auto-discovery-api) |
 | **Replicação Built-in** | Replicação SQLite distribuída entre POPs (SWIM + QUIC) | [Replicação Built-in](../configuration/replication) |
-| **490 Testes Unitários** | Cobertura abrangente de testes | [Testes](../testing) |
+| **Failover Ativo** | Health checks TCP/HTTP e retry de conexão em TCP e TLS | [Failover](../internals/failover) |
+| **888 Testes Unitários** | Cobertura abrangente de testes | [Testes](../testing) |
 
 ---
 
@@ -62,7 +63,7 @@ As seguintes funcionalidades foram implementadas e estão documentadas em [Confi
 |------|-----------|--------|
 | [Fase 1: IPv6 (6PN)](./phase-1-ipv6) | Rede privada IPv6 | Planejado |
 | [Fase 2: Anycast BGP](./phase-2-anycast-bgp) | Roteamento de tráfego baseado em BGP | Planejado |
-| [Fase 3: Health Checks](./phase-3-health-checks) | Monitoramento ativo de saúde | Planejado |
+| [Fase 3: Health Checks](./phase-3-health-checks) | Monitoramento ativo de saúde | Parcial: sondas TCP e HTTP prontas |
 
 ---
 

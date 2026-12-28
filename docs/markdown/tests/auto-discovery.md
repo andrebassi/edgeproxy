@@ -244,7 +244,7 @@ Backends are marked as unhealthy if they don't send a heartbeat within the TTL p
 
 - Backends that miss heartbeat are marked `healthy: false`
 - Background task removes stale backends periodically
-- Unhealthy backends are excluded from load balancing
+- The registry is separate from `routing.db`, so it does not affect load balancing yet
 
 ### Keeping Backends Healthy
 

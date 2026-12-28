@@ -10,17 +10,17 @@ This guide covers deploying edgeProxy using Docker and Docker Compose for both d
 
 ```bash
 # Build and start multi-region environment
-task docker-build
-task docker-up
+task docker:build
+task docker:up
 
 # Run tests
-task docker-test
+task docker:test
 
 # View logs
-task docker-logs
+task docker:logs
 
 # Stop environment
-task docker-down
+task docker:down
 ```
 
 ## Dockerfile
@@ -292,7 +292,7 @@ echo "Hello World" | nc -w 2 10.10.0.10 8080
 
 ```bash
 # Full test suite
-task docker-test
+task docker:test
 
 # Manual testing
 docker compose exec pop-sa /bin/sh

@@ -6,6 +6,10 @@ sidebar_position: 5
 
 The API allows backends to automatically register and deregister.
 
+:::caution Current limitation
+The API keeps its registry in memory, separate from `routing.db`. Registered backends are listed by the API but **do not receive traffic yet**: the load balancer reads only `routing.db`. To route to a backend, add it with `task node:add` or directly in SQLite.
+:::
+
 ## Endpoints
 
 | Method | Endpoint | Description |

@@ -6,6 +6,10 @@ sidebar_position: 5
 
 A API permite que backends se registrem e desregistrem automaticamente.
 
+:::caution Limitação atual
+A API mantém o registro em memória, separado do `routing.db`. Os backends registrados aparecem na listagem da API, mas **ainda não recebem tráfego**: o load balancer lê apenas o `routing.db`. Para rotear para um backend, adicione-o com `task node:add` ou direto no SQLite.
+:::
+
 ## Endpoints
 
 | Método | Endpoint | Descrição |
