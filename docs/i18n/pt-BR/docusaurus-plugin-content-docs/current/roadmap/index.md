@@ -6,7 +6,7 @@ sidebar_position: 0
 
 Este documento descreve a evolução planejada do edgeProxy em direção a uma plataforma de edge computing totalmente distribuída e auto-recuperável.
 
-:::tip Versão Atual: 0.4.0
+:::tip Versão Atual: 0.4.1
 O edgeProxy agora inclui **terminação TLS**, **API de Auto-Discovery**, **DNS Interno**, **failover ativo** e **replicação built-in** (SWIM gossip + QUIC transport). Veja [Configuração](../configuration) para detalhes.
 :::
 
