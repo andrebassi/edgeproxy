@@ -10,6 +10,10 @@ on:
       tag:
         description: Tag existente a publicar (ex. v0.4.0)
         required: true
+      publish:
+        description: Publicar a release; desligado, só compila e testa
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -24,10 +28,10 @@ jobs:
     strategy:
       matrix:
         include:
-          - target: x86_64-unknown-linux-gnu
+          - target: x86_64-unknown-linux-musl
             os: linux
             arch: amd64
-          - target: aarch64-unknown-linux-gnu
+          - target: aarch64-unknown-linux-musl
             os: linux
             arch: arm64
 
@@ -69,6 +73,7 @@ jobs:
           path: dist/edge-proxy-${{ matrix.os }}-${{ matrix.arch }}
 
   # Executa cada binário na arquitetura dele e confere a versão com a tag.
+  # Ubuntu 22.04 de propósito: um binário preso à glibc do build não abre nele.
   smoke:
     name: Smoke test
     needs: build
@@ -76,9 +81,9 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-24.04
+            runner: ubuntu-22.04
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-22.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Download binary
@@ -93,6 +98,10 @@ jobs:
           EDGEPROXY_TLS_LISTEN_ADDR: 127.0.0.1:18443
         run: |
           chmod +x edge-proxy-linux-${{ matrix.arch }}
+          if readelf -d edge-proxy-linux-${{ matrix.arch }} | grep NEEDED; then
+            echo "binário depende de biblioteca do sistema"
+            exit 1
+          fi
           ./edge-proxy-linux-${{ matrix.arch }} > proxy.log 2>&1 &
           pid=$!
           sleep 3
@@ -106,6 +115,7 @@ jobs:
   release:
     name: Create Release
     needs: [build, smoke]
+    if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
@@ -146,6 +156,8 @@ jobs:
             |----------|--------------|----------|
             | Linux | x86_64 (amd64) | `edge-proxy-linux-amd64` |
             | Linux | ARM64 | `edge-proxy-linux-arm64` |
+
+            Static binaries: they run on any Linux distribution, with no glibc requirement.
 
             ### Installation
 
