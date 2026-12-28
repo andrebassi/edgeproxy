@@ -1,0 +1,11 @@
+# Só o que a imagem usa: docs/node_modules e target/ somam centenas de MB
+.git
+.github
+.tasks
+.keys
+target
+dist
+docs
+assets
+*.db
+*.log

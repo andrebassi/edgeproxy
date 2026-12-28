@@ -37,6 +37,17 @@ pub struct Backend {
     pub hard_limit: u32,
 }
 
+impl Backend {
+    /// Endereço `ip:porta` para conectar; IPv6 (6PN do Fly) exige colchetes, senão a porta se confunde com o IP.
+    pub fn socket_addr(&self) -> String {
+        if self.wg_ip.contains(':') {
+            format!("[{}]:{}", self.wg_ip, self.port)
+        } else {
+            format!("{}:{}", self.wg_ip, self.port)
+        }
+    }
+}
+
 /// Client-to-backend binding for session affinity.
 ///
 /// Once a client is assigned to a backend, subsequent connections

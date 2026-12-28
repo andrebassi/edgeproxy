@@ -701,6 +701,11 @@ mod tests {
         server_handle.abort();
     }
 
+    /// Socket UDP efêmero no loopback, por onde o `handle_packet` responde.
+    async fn create_test_socket() -> Arc<UdpSocket> {
+        Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap())
+    }
+
     #[tokio::test]
     async fn test_handle_packet_valid_dns() {
         #[allow(unused_imports)]
@@ -718,7 +723,7 @@ mod tests {
         let src: SocketAddr = "127.0.0.1:12345".parse().unwrap();
 
         // handle_packet should not error
-        let result = DnsServer::handle_packet(handler, &query, src, None).await;
+        let result = DnsServer::handle_packet(handler, &query, src, None, create_test_socket().await).await;
         assert!(result.is_ok());
     }
 
@@ -733,7 +738,7 @@ mod tests {
         let src: SocketAddr = "127.0.0.1:12345".parse().unwrap();
 
         // Should return error for invalid DNS packet
-        let result = DnsServer::handle_packet(handler, &invalid_data, src, None).await;
+        let result = DnsServer::handle_packet(handler, &invalid_data, src, None, create_test_socket().await).await;
         assert!(result.is_err());
     }
 
@@ -749,10 +754,9 @@ mod tests {
         let name = LowerName::from_str("webapp.internal.").unwrap();
         let client_ip: IpAddr = "192.168.1.1".parse().unwrap();
 
-        // Still resolves (returns best backend even if app doesn't match)
+        // O resolve filtra pelo app: "webapp" não pode receber o IP do backend de "api"
         let result = handler.resolve(&name, client_ip).await;
-        // Current implementation returns backend even if app doesn't match
-        assert!(result.is_some());
+        assert!(result.is_none());
     }
 
     #[tokio::test]
@@ -965,7 +969,7 @@ mod tests {
         let local: SocketAddr = "127.0.0.1:5353".parse().unwrap();
 
         // handle_packet with local addr
-        let result = DnsServer::handle_packet(handler, &query, src, Some(local)).await;
+        let result = DnsServer::handle_packet(handler, &query, src, Some(local), create_test_socket().await).await;
         assert!(result.is_ok());
     }
 
@@ -990,12 +994,13 @@ mod tests {
         let config = DnsConfig::default();
         let handler = DnsHandler::new(proxy_service, None, config);
 
-        // Nested subdomain query
-        let name = LowerName::from_str("api.v2.myapp.internal.").unwrap();
+        // Tudo antes de ".internal" é o nome do app, inclusive os pontos
         let client_ip: IpAddr = "192.168.1.1".parse().unwrap();
+        let name = LowerName::from_str("api.v2.internal.").unwrap();
+        assert!(handler.resolve(&name, client_ip).await.is_some());
 
-        let result = handler.resolve(&name, client_ip).await;
-        assert!(result.is_some());
+        let name = LowerName::from_str("api.v2.myapp.internal.").unwrap();
+        assert!(handler.resolve(&name, client_ip).await.is_none());
     }
 
     // ===== MockBackendRepository tests =====

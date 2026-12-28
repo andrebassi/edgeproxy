@@ -58,14 +58,22 @@ src/
 │       └── load_balancer.rs  # Scoring algorithm (pure)
 ├── application/            # Use cases / orchestration
 │   └── proxy_service.rs
+├── infrastructure/         # Cross-cutting components
+│   └── health_checker.rs   # Active health checks
+├── replication/            # Gossip + QUIC
 └── adapters/               # Infrastructure implementations
     ├── inbound/
-    │   └── tcp_server.rs     # TCP listener
+    │   ├── tcp_server.rs         # TCP listener
+    │   ├── tls_server.rs         # TLS termination
+    │   ├── backend_connector.rs  # Connect retry (TCP + TLS)
+    │   ├── dns_server.rs         # .internal resolution
+    │   └── api_server.rs         # Auto-Discovery API
     └── outbound/
-        ├── sqlite_backend_repo.rs    # BackendRepository impl
-        ├── dashmap_binding_repo.rs   # BindingRepository impl
-        ├── maxmind_geo_resolver.rs   # GeoResolver impl
-        └── dashmap_metrics_store.rs  # MetricsStore impl
+        ├── sqlite_backend_repo.rs        # BackendRepository impl
+        ├── health_aware_backend_repo.rs  # Decorator: applies probe results
+        ├── dashmap_binding_repo.rs       # BindingRepository impl
+        ├── maxmind_geo_resolver.rs       # GeoResolver impl
+        └── dashmap_metrics_store.rs      # MetricsStore impl
 ```
 
 ### Layer Diagram
@@ -133,7 +141,14 @@ The `main.rs` is the only place that knows ALL concrete implementations:
 
 ```rust
 // main.rs - Composition Root
-let backend_repo = Arc::new(SqliteBackendRepository::new());
+let sqlite_repo = Arc::new(SqliteBackendRepository::new());
+sqlite_repo.start_sync(cfg.db_path.clone(), cfg.db_reload_secs);
+
+// Failover: the probe reads the raw repository, the proxy reads the decorated one
+let checker = Arc::new(HealthChecker::new(cfg.health_check_config()));
+checker.clone().start(sqlite_repo.clone());
+let backend_repo = Arc::new(HealthAwareBackendRepository::new(sqlite_repo, checker));
+
 let binding_repo = Arc::new(DashMapBindingRepository::new());
 let geo_resolver = Arc::new(MaxMindGeoResolver::embedded()?);
 let metrics = Arc::new(DashMapMetricsStore::new());
@@ -175,6 +190,8 @@ pub struct Config {
     pub binding_ttl_secs: u64,         // Client affinity TTL
     pub binding_gc_interval_secs: u64, // Cleanup interval
     pub debug: bool,                   // Verbose logging
+    pub health_check_enabled: bool,    // Active health checks (default: true)
+    // ... TLS, DNS, API and replication settings
 }
 ```
 
@@ -190,7 +207,7 @@ CREATE TABLE backends (
     country TEXT,             -- Country code (BR, US, FR)
     wg_ip TEXT,               -- WireGuard overlay IP
     port INTEGER,             -- Backend port
-    healthy INTEGER,          -- Health status (0/1)
+    healthy INTEGER,          -- Operator switch (1 = may receive traffic, 0 = drained)
     weight INTEGER,           -- Load balancing weight
     soft_limit INTEGER,       -- Preferred max connections
     hard_limit INTEGER,       -- Absolute max connections
@@ -288,16 +305,26 @@ impl TcpServer {
             let service = self.proxy_service.clone();
 
             tokio::spawn(async move {
-                // Resolve backend via ProxyService
-                let backend = service.resolve_backend(addr.ip()).await?;
+                // Resolve via ProxyService and connect, moving to the next backend on failure
+                let connection =
+                    connect_with_failover(&service, addr.ip(), geo, CONNECT_TIMEOUT).await?;
 
-                // Connect to backend, record metrics
+                // Record metrics
                 // Bidirectional TCP copy
             });
         }
     }
 }
 ```
+
+### 6. Failover (`backend_connector.rs` + `health_aware_backend_repo.rs`)
+
+Two mechanisms keep clients away from failed backends:
+
+- **Connect retry**: when the connection to a backend fails, the next best one is tried, up to 3 backends with 3 seconds each
+- **Active health check**: probes run in the background, and the `HealthAwareBackendRepository` decorator hides failed backends from everything that reads the repository
+
+See [Failover](./internals/failover) for the complete explanation.
 
 ## Connection Flow
 
@@ -307,14 +334,14 @@ The request flow shows the complete lifecycle of a TCP connection through edgePr
 
 ```
 1. Client TCP connection arrives at TcpServer (inbound adapter)
-2. TcpServer calls ProxyService.resolve_backend()
+2. connect_with_failover() calls ProxyService.resolve_backend_excluding()
 3. ProxyService checks BindingRepository for existing binding
 4. If no binding: ProxyService resolves geo via GeoResolver
-5. ProxyService calls LoadBalancer.pick_backend() with metrics closure
+5. ProxyService calls LoadBalancer.pick_backend() with healthy backends only
 6. LoadBalancer returns best backend (pure domain logic)
 7. ProxyService creates binding via BindingRepository
-8. TcpServer connects to backend, records metrics via MetricsStore
-9. Bidirectional TCP copy (L4 passthrough)
+8. TcpServer connects to backend; on failure, back to step 2 without that backend
+9. Metrics recorded via MetricsStore, bidirectional TCP copy (L4 passthrough)
 10. On disconnect: TcpServer decrements connection count
 ```
 
@@ -404,4 +431,5 @@ let backend_repo = Arc::new(PostgresBackendRepository::new(pool));
 
 - [Configuration](./configuration) - All available options
 - [Load Balancer Internals](./internals/load-balancer) - Detailed scoring algorithm
+- [Failover](./internals/failover) - What happens when a backend goes down
 - [Docker Deployment](./deployment/docker) - Container setup

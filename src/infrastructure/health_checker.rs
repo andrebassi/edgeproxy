@@ -126,32 +126,57 @@ impl HealthChecker {
     }
 
     /// Start the health check loop.
+    ///
+    /// O repositório recebido deve ser o de configuração, sem o filtro de saúde.
     #[cfg_attr(coverage_nightly, coverage(off))]
-    pub fn start<R: BackendRepository + 'static>(&self, backend_repo: Arc<R>) {
-        let config = self.config.clone();
-        let status = self.status.clone();
-        let on_change = self.on_health_change.clone();
-
+    pub fn start(self: Arc<Self>, backend_repo: Arc<dyn BackendRepository>) {
         tokio::spawn(async move {
-            let mut interval = tokio::time::interval(config.interval);
+            let mut interval = tokio::time::interval(self.config.interval);
 
             loop {
                 interval.tick().await;
-
-                let backends = backend_repo.get_all().await;
-
-                for backend in backends {
-                    let result = Self::check_backend(&backend, &config).await;
-                    Self::update_status(&status, &backend.id, result, &config, &on_change).await;
-                }
+                self.check_round(backend_repo.get_all().await).await;
             }
         });
+    }
+
+    /// Sonda todos os backends uma vez, em paralelo, e atualiza o estado de cada um.
+    ///
+    /// Em série, cada backend mudo custaria um timeout inteiro e atrasaria a detecção dos demais. O estado de quem
+    /// saiu da configuração é descartado, para um id reaproveitado não herdar a reprovação do antigo.
+    pub async fn check_round(&self, backends: Vec<Backend>) {
+        self.status
+            .write()
+            .await
+            .retain(|id, _| backends.iter().any(|backend| &backend.id == id));
+
+        let mut probes = tokio::task::JoinSet::new();
+        for backend in backends {
+            let config = self.config.clone();
+            probes.spawn(async move {
+                let result = Self::check_backend(&backend, &config).await;
+                (backend.id, result)
+            });
+        }
+
+        while let Some(probe) = probes.join_next().await {
+            if let Ok((backend_id, result)) = probe {
+                Self::update_status(
+                    &self.status,
+                    &backend_id,
+                    result,
+                    &self.config,
+                    &self.on_health_change,
+                )
+                .await;
+            }
+        }
     }
 
     /// Perform a single health check on a backend.
     #[cfg_attr(coverage_nightly, coverage(off))]
     async fn check_backend(backend: &Backend, config: &HealthCheckConfig) -> HealthCheckResult {
-        let addr = format!("{}:{}", backend.wg_ip, backend.port);
+        let addr = build_backend_addr(backend);
         let start = Instant::now();
 
         let result = match &config.check_type {
@@ -343,7 +368,7 @@ pub fn calculate_health_transition(
 
 /// Build address string for backend (Sans-IO pattern).
 pub fn build_backend_addr(backend: &Backend) -> String {
-    format!("{}:{}", backend.wg_ip, backend.port)
+    backend.socket_addr()
 }
 
 /// Determine if a status indicates the backend should be marked unhealthy.
@@ -793,6 +818,51 @@ mod tests {
         let backend = create_test_backend(8080);
         let addr = build_backend_addr(&backend);
         assert_eq!(addr, "127.0.0.1:8080");
+    }
+
+    /// Sem colchetes, todo backend IPv6 seria reprovado pela sonda e sairia do ar.
+    #[tokio::test]
+    async fn test_ipv6_backend_is_probed() {
+        let listener = TcpListener::bind("[::1]:0").await.unwrap();
+        let mut backend = create_test_backend(listener.local_addr().unwrap().port());
+        backend.wg_ip = "::1".to_string();
+
+        let checker = HealthChecker::new(HealthCheckConfig::default());
+
+        assert!(checker.check_once(&backend).await.is_success());
+    }
+
+    /// Queda, limiar, recuperação e remoção da configuração, na ordem em que acontecem em produção.
+    #[tokio::test]
+    async fn test_check_round_tracks_outage_recovery_and_removal() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let backend = create_test_backend(addr.port());
+        let checker = HealthChecker::new(HealthCheckConfig {
+            unhealthy_threshold: 2,
+            healthy_threshold: 2,
+            ..HealthCheckConfig::default()
+        });
+        checker.check_round(vec![backend.clone()]).await;
+        assert!(checker.is_healthy(&backend.id).await);
+
+        // Caiu: a primeira falha ainda não reprova, a segunda sim.
+        drop(listener);
+        checker.check_round(vec![backend.clone()]).await;
+        assert!(checker.is_healthy(&backend.id).await);
+        checker.check_round(vec![backend.clone()]).await;
+        assert!(!checker.is_healthy(&backend.id).await);
+
+        // Voltou: precisa de dois sucessos seguidos.
+        let _listener = TcpListener::bind(addr).await.unwrap();
+        checker.check_round(vec![backend.clone()]).await;
+        assert!(!checker.is_healthy(&backend.id).await);
+        checker.check_round(vec![backend.clone()]).await;
+        assert!(checker.is_healthy(&backend.id).await);
+
+        // Saiu da configuração: o estado não fica para trás.
+        checker.check_round(vec![]).await;
+        assert!(checker.get_status(&backend.id).await.is_none());
     }
 
     #[test]

@@ -10,17 +10,17 @@ This guide covers deploying edgeProxy using Docker and Docker Compose for both d
 
 ```bash
 # Build and start multi-region environment
-task docker-build
-task docker-up
+task docker:build
+task docker:up
 
 # Run tests
-task docker-test
+task docker:test
 
 # View logs
-task docker-logs
+task docker:logs
 
 # Stop environment
-task docker-down
+task docker:down
 ```
 
 ## Dockerfile
@@ -29,9 +29,14 @@ The production Dockerfile uses multi-stage builds for minimal image size:
 
 ```dockerfile
 # Build stage
-FROM rust:1.83-alpine AS builder
+FROM rust:1.98-alpine AS builder
 RUN apk add --no-cache musl-dev sqlite-dev
 WORKDIR /app
+
+# GeoIP database, embedded at build time (local copy if present, otherwise download)
+COPY Cargo.toml GeoLite2-Country.mmd[b] ./
+RUN [ -f GeoLite2-Country.mmdb ] || timeout 120 wget -O GeoLite2-Country.mmdb \
+    https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-Country.mmdb
 
 # Cache dependencies
 COPY Cargo.toml Cargo.lock* ./
@@ -60,7 +65,7 @@ CMD ["/app/edge-proxy"]
 | Stage | Size |
 |-------|------|
 | Builder | ~2.5 GB |
-| Runtime | ~25 MB |
+| Runtime | ~47 MB |
 
 ## Docker Compose
 
@@ -292,7 +297,7 @@ echo "Hello World" | nc -w 2 10.10.0.10 8080
 
 ```bash
 # Full test suite
-task docker-test
+task docker:test
 
 # Manual testing
 docker compose exec pop-sa /bin/sh

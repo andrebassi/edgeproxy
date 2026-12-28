@@ -114,24 +114,28 @@ pub fn start_binding_gc(
 
 ### 4. Falha do Backend
 
-Se o backend vinculado ficar não saudável:
+O binding é descartado em duas situações: o health check marcou o backend como não saudável, ou a tentativa de conexão acabou de falhar. No segundo caso o backend também é **excluído** da nova escolha, senão poderia ser escolhido outra vez:
 
 ```rust
-// Lookup do backend do binding
-let backend = rt.backends
-    .iter()
-    .find(|b| b.id == backend_id && b.healthy)
-    .cloned();
+// application/proxy_service.rs
+if let Some(binding) = self.binding_repo.get(&client_key).await {
+    if let Some(backend) = self.backend_repo.get_by_id(&binding.backend_id).await {
+        if backend.healthy && !excluded_ids.contains(&backend.id) {
+            return Some(backend);
+        }
+    }
 
-// Se não encontrado ou não saudável
-if backend.is_none() {
-    // Remover binding obsoleto
-    state.bindings.remove(&client_key);
-
-    // Fallback para load balancer
-    return pick_backend(&backends, ...);
+    // Backend não saudável, removido ou que acabou de falhar - remover binding
+    self.binding_repo.remove(&client_key).await;
+    // Segue para o LoadBalancer...
 }
 ```
+
+Quando o backend original se recupera, os clientes que mudaram **ficam onde estão**. Movê-los de volta quebraria a sessão que acabaram de estabelecer. Veja [Failover](./failover) para o fluxo completo.
+
+## Diagrama de Fluxo
+
+![Fluxo de Afinidade de Cliente](/img/client-affinity-flow.svg)
 
 ## Casos de Uso
 
@@ -262,5 +266,6 @@ Cliente → POP-US → us-node-1 (binding diferente!)
 ## Próximos Passos
 
 - [Load Balancer](./load-balancer) - Algoritmo de seleção de backend
+- [Failover](./failover) - O que acontece quando um backend cai
 - [Arquitetura](../architecture) - Visão geral do sistema
 - [Configuração](../configuration) - Todas as opções

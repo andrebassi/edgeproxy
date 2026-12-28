@@ -8,6 +8,7 @@ const sidebars: SidebarsConfig = {
     'wireguard',
     'internals/load-balancer',
     'internals/client-affinity',
+    'internals/failover',
     'internals/node-management',
     'deployment/docker',
     'deployment/flyio',

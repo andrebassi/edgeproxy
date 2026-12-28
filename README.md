@@ -25,6 +25,7 @@ Built with the same patterns used by production edge platforms like Fly.io:
 
 - **Geo-Aware Load Balancing**: Route clients to the nearest region using MaxMind GeoIP
 - **Client Affinity**: Session stickiness with configurable TTL (default 10 minutes)
+- **Automatic Failover**: Active health checks plus connect retry keep clients off failed backends
 - **Weighted Load Balancing**: Configure backend weights for traffic distribution
 - **Hot Reload**: Update routing.db without restarts
 - **Connection Limits**: Soft and hard limits per backend
@@ -47,7 +48,7 @@ Built with the same patterns used by production edge platforms like Fly.io:
 3. If no binding: resolve client region via MaxMind GeoIP
 4. Score all healthy backends within capacity
 5. Select lowest-score backend
-6. Create binding, connect via WireGuard overlay
+6. Create binding, connect via WireGuard overlay; if it fails, retry on the next backend
 7. Bidirectional TCP copy (L4 passthrough)
 
 ### Load Balancer Algorithm
@@ -55,16 +56,26 @@ Built with the same patterns used by production edge platforms like Fly.io:
 Scoring system (lower = better):
 
 ```
-score = region_score * 100 + (load_factor / weight)
+score = geo_score * 100 + (load_factor / weight)
 
 where:
-  region_score = 0 (client region match)
-               = 1 (local POP region)
-               = 2 (fallback/other)
+  geo_score = 0 (same country as client)
+            = 1 (same region as client)
+            = 2 (local POP region)
+            = 3 (fallback/other)
 
   load_factor = current_connections / soft_limit
   weight = configured backend weight (higher = preferred)
 ```
+
+### Failover
+
+Two mechanisms, both enabled by default:
+
+- **Active health check**: probes every backend each 5 seconds (TCP or HTTP). Leaves rotation after 3 failures, returns after 2 successes
+- **Connect retry**: until the probe notices, a failed connection moves on to the next backend (3 seconds per attempt, up to 3 backends)
+
+`healthy = 0` in `routing.db` remains a manual switch to drain a backend. Connections already established are not migrated, and the proxy itself needs redundancy of its own. Try it with `task local:failover`; details in the [Failover guide](https://edgeproxy-docs.runner.codes/docs/internals/failover).
 
 ## Quick Start
 
@@ -81,6 +92,10 @@ where:
 git clone https://github.com/andrebassi/edgeproxy.git
 cd edgeproxy
 
+# GeoIP database, embedded at build time
+curl -fL -o GeoLite2-Country.mmdb \
+  https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-Country.mmdb
+
 # Build
 cargo build --release
 
@@ -92,14 +107,14 @@ cargo build --release
 
 ```bash
 # Build and start multi-region environment
-task docker-build
-task docker-up
+task docker:build
+task docker:up
 
 # Run tests
-task docker-test
+task docker:test
 
 # View logs
-task docker-logs
+task docker:logs
 ```
 
 ## Configuration
@@ -113,6 +128,10 @@ All configuration via environment variables:
 | `EDGEPROXY_REGION` | `sa` | Local POP region identifier |
 | `EDGEPROXY_DB_RELOAD_SECS` | `5` | Interval to reload routing.db |
 | `EDGEPROXY_BINDING_TTL_SECS` | `600` | Client binding TTL (10 min) |
+| `EDGEPROXY_HEALTH_CHECK_ENABLED` | `true` | Enable active health checks |
+| `EDGEPROXY_HEALTH_CHECK_TYPE` | `tcp` | Probe type: `tcp` or `http` |
+| `EDGEPROXY_HEALTH_CHECK_PATH` | `/health` | Path for the HTTP probe |
+| `EDGEPROXY_HEALTH_CHECK_INTERVAL_SECS` | `5` | Interval between probes |
 
 ### Example
 
@@ -298,9 +317,10 @@ CREATE TABLE backends (
     id TEXT PRIMARY KEY,      -- "sa-node-1"
     app TEXT,                 -- "myapp"
     region TEXT,              -- "sa", "us", "eu"
+    country TEXT,             -- "BR", "US", "DE"
     wg_ip TEXT,               -- WireGuard IP
     port INTEGER,             -- Backend port
-    healthy INTEGER,          -- 0 or 1
+    healthy INTEGER,          -- 1 = may receive traffic, 0 = drained
     weight INTEGER,           -- Load balancing weight
     soft_limit INTEGER,       -- Comfortable connection count
     hard_limit INTEGER,       -- Maximum connections
@@ -312,9 +332,9 @@ CREATE TABLE backends (
 
 ```sql
 INSERT INTO backends VALUES
-    ('sa-node-1', 'myapp', 'sa', '10.50.1.1', 8080, 1, 2, 50, 100, 0),
-    ('us-node-1', 'myapp', 'us', '10.50.2.1', 8080, 1, 2, 50, 100, 0),
-    ('eu-node-1', 'myapp', 'eu', '10.50.3.1', 8080, 1, 2, 50, 100, 0);
+    ('sa-node-1', 'myapp', 'sa', 'BR', '10.50.1.1', 8080, 1, 2, 50, 100, 0),
+    ('us-node-1', 'myapp', 'us', 'US', '10.50.2.1', 8080, 1, 2, 50, 100, 0),
+    ('eu-node-1', 'myapp', 'eu', 'DE', '10.50.3.1', 8080, 1, 2, 50, 100, 0);
 ```
 
 ## Supported Regions
@@ -582,12 +602,12 @@ edgeProxy is evolving towards a fully distributed, self-healing edge platform:
 
 | Phase | Description | Status |
 |-------|-------------|--------|
-| Phase 1 | Internal DNS (.internal domains) | Planned |
-| Phase 2 | Corrosion (distributed SQLite) | Planned |
-| Phase 3 | Auto-Discovery | Planned |
+| Phase 1 | Internal DNS (.internal domains) | Done |
+| Phase 2 | Built-in replication (distributed SQLite) | Protocol done, not wired to `routing.db` |
+| Phase 3 | Auto-Discovery | API done, not wired to routing |
 | Phase 4 | IPv6 (6PN) | Planned |
 | Phase 5 | Anycast BGP | Planned |
-| Phase 6 | Active Health Checks | Planned |
+| Phase 6 | Active Health Checks | Done (TCP and HTTP) |
 
 See the full [Roadmap](https://edgeproxy-docs.runner.codes/docs/roadmap) for details.
 
@@ -640,8 +660,11 @@ task build:linux
 ### Testing
 
 ```bash
-# Run all 102 unit tests
+# Run all tests (888 unit + 35 integration)
 cargo test
+
+# End-to-end failover: kills and restarts backends
+task local:failover
 
 # Run with output
 cargo test -- --nocapture
@@ -681,11 +704,11 @@ GOOS=linux GOARCH=amd64 go build -o mock-backend-linux-amd64 main.go
 #### Configure routing.db for Testing
 
 ```sql
-INSERT INTO backends (id, app, region, wg_ip, port, healthy, weight, soft_limit, hard_limit)
+INSERT INTO backends (id, app, region, country, wg_ip, port, healthy, weight, soft_limit, hard_limit)
 VALUES
-  ('mock-eu-1', 'test', 'eu', '127.0.0.1', 9001, 1, 2, 100, 150),
-  ('mock-eu-2', 'test', 'eu', '127.0.0.1', 9002, 1, 2, 100, 150),
-  ('mock-us-1', 'test', 'us', '127.0.0.1', 9003, 1, 2, 100, 150);
+  ('mock-eu-1', 'test', 'eu', 'DE', '127.0.0.1', 9001, 1, 2, 100, 150),
+  ('mock-eu-2', 'test', 'eu', 'DE', '127.0.0.1', 9002, 1, 2, 100, 150),
+  ('mock-us-1', 'test', 'us', 'US', '127.0.0.1', 9003, 1, 2, 100, 150);
 ```
 
 #### Backend Fields Reference
@@ -695,9 +718,10 @@ VALUES
 | `id` | Unique backend identifier |
 | `app` | Application name (groups backends) |
 | `region` | Geographic region: `eu`, `us`, `sa`, `ap` |
+| `country` | ISO country code (`BR`, `US`); empty uses the region's default |
 | `wg_ip` | Backend IP (`127.0.0.1` for local, WireGuard IP for production) |
 | `port` | TCP port |
-| `healthy` | `1` = active, `0` = excluded from routing |
+| `healthy` | `1` = may receive traffic, `0` = drained by the operator |
 | `weight` | Load balancing weight (higher = more traffic) |
 | `soft_limit` | Comfortable connection count |
 | `hard_limit` | Maximum connections (excluded when reached) |
@@ -708,16 +732,16 @@ See [Testing Documentation](https://edgeproxy-docs.runner.codes/docs/testing) fo
 
 ```bash
 # Build images
-task docker-build
+task docker:build
 
 # Start environment (3 POPs, 9 backends)
-task docker-up
+task docker:up
 
 # Run tests
-task docker-test
+task docker:test
 
 # Cleanup
-task docker-down
+task docker:down
 ```
 
 ## Documentation

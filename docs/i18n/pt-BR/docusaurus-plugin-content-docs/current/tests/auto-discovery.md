@@ -244,7 +244,7 @@ Backends são marcados como não saudáveis se não enviarem heartbeat dentro do
 
 - Backends que perdem heartbeat são marcados `healthy: false`
 - Tarefa em background remove backends obsoletos periodicamente
-- Backends não saudáveis são excluídos do balanceamento de carga
+- O registro é separado do `routing.db`, portanto ainda não afeta o balanceamento de carga
 
 ### Mantendo Backends Saudáveis
 

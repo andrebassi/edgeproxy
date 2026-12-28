@@ -210,7 +210,7 @@ services:
     networks:
       edgenet:
         ipv4_address: 10.10.0.100
-    entrypoint: ["sh", "-c", "apk add --no-cache bash netcat-openbsd sqlite && sleep 5 && /tests/test_docker.sh"]
+    entrypoint: ["sh", "-c", "apk add --no-cache bash netcat-openbsd sqlite && sleep 5 && /tests/scripts/test_docker.sh"]
     profiles:
       - test
 

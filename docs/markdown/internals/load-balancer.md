@@ -32,10 +32,10 @@ The MaxMind GeoLite2-Country database is **embedded directly into the binary** a
 ### Formula
 
 ```
-score = region_score * 100 + (load_factor / weight)
+score = geo_score * 100 + (load_factor / weight)
 
 where:
-  region_score = 0 | 1 | 2 (lower is better)
+  geo_score = 0 | 1 | 2 | 3 (lower is better)
   load_factor = current_connections / soft_limit
   weight = backend weight (1-10, higher receives more traffic)
 ```
@@ -68,10 +68,10 @@ The following countries are mapped to regions:
 
 | Region | Countries |
 |--------|-----------|
-| **sa** (South America) | BR, AR, CL, PE, CO, UY, PY, BO, EC |
+| **sa** (South America) | BR, AR, CL, PE, CO, UY, PY, BO, EC, VE |
 | **us** (North America) | US, CA, MX |
-| **eu** (Europe) | PT, ES, FR, DE, NL, IT, GB, IE, BE, CH, AT, PL, CZ, SE, NO, DK, FI |
-| **ap** (Asia Pacific) | JP, KR, TW, HK, SG, MY, TH, VN, ID, PH, AU, NZ |
+| **eu** (Europe) | PT, ES, FR, DE, NL, IT, GB, IE, BE, CH, AT, PL, CZ, SE, NO, DK, FI, RU, UA |
+| **ap** (Asia Pacific) | JP, KR, TW, HK, SG, MY, TH, VN, ID, PH, AU, NZ, CN, IN |
 | **us** (Fallback) | All other countries |
 
 ### Load Factor
@@ -242,10 +242,10 @@ The `* 100` multiplier ensures region always dominates:
 
 ```
 Best case (same region):     0 + load_factor
-Worst case (different): 200 + load_factor
+Worst case (different): 300 + load_factor
 
 Even a fully loaded local backend (load_factor=2.0)
-beats an empty remote backend (200.0)
+beats an empty remote backend (300.0)
 ```
 
 #### 3. Weight as Divisor
@@ -261,12 +261,19 @@ weight=3 receives 3x traffic of weight=1
 
 ### No Healthy Backends
 
+Backends that fail the [health check](./failover) are filtered out before scoring. If none remain, the connection is closed:
+
 ```rust
-if rt.backends.is_empty() || all_unhealthy {
-    tracing::warn!("no healthy backend available");
-    return Ok(()); // Connection dropped
+let mut backends = self.backend_repo.get_healthy().await;
+backends.retain(|backend| !excluded_ids.contains(&backend.id));
+if backends.is_empty() {
+    return None; // Connection closed
 }
 ```
+
+### Idle Backends with Equal Scores
+
+With no active connections, backends in the same geo tier tie at the same score and the first one in the list wins. Weight and load only tell them apart once there are **simultaneous** connections, so sparse, short-lived traffic concentrates on the first backend.
 
 ### All Backends at Capacity
 
@@ -421,7 +428,7 @@ The following benchmark was conducted on **2025-12-07** using VPN connections fr
 
 1. **Latency-based routing**: Include RTT in score
 2. **Adaptive weights**: Auto-adjust based on error rates
-3. **Circuit breaker**: Temporary exclusion on failures
+3. **Circuit breaker**: Exclusion based on error rate, complementing the [health check](./failover)
 4. **Consistent hashing**: For stateful backends
 5. **City/State-level routing**: For large countries like US, route to closest regional backend
 
@@ -430,3 +437,4 @@ The following benchmark was conducted on **2025-12-07** using VPN connections fr
 - [Architecture](../architecture) - System overview
 - [Configuration](../configuration) - Tuning options
 - [Client Affinity](./client-affinity) - Sticky sessions
+- [Failover](./failover) - What happens when a backend goes down

@@ -96,11 +96,19 @@ impl SqliteBackendRepository {
 
     /// Convert a SQLite row to a Backend entity.
     fn row_to_backend(row: &Row) -> rusqlite::Result<Backend> {
+        let region = RegionCode::from_str(&row.get::<_, String>(2)?);
+        // País ausente cai no representante da região, como na API de registro. Antes, uma única linha nula
+        // reprovava a leitura da tabela inteira.
+        let country = row
+            .get::<_, Option<String>>(3)?
+            .filter(|country| !country.is_empty())
+            .unwrap_or_else(|| region.default_country().to_string());
+
         Ok(Backend {
             id: row.get(0)?,
             app: row.get(1)?,
-            region: RegionCode::from_str(&row.get::<_, String>(2)?),
-            country: row.get(3)?,
+            region,
+            country,
             wg_ip: row.get(4)?,
             port: row.get::<_, i64>(5)? as u16,
             healthy: row.get::<_, i64>(6)? != 0,
@@ -176,6 +184,51 @@ mod tests {
             soft_limit: 100,
             hard_limit: 150,
         }
+    }
+
+    /// Os schemas versionados têm de servir ao `SELECT` do proxy: a coluna `country` já faltou em todos eles.
+    #[test]
+    fn test_versioned_schemas_load() {
+        let fly_seed = format!(
+            "{}{}",
+            include_str!("../../../sql/create_routing_db.sql"),
+            include_str!("../../../sql/fly_backends.sql")
+        );
+        let schemas = [
+            (include_str!("../../../sql/create_routing_db.sql").to_string(), 3),
+            (include_str!("../../../docker/init-routing.sql").to_string(), 9),
+            (fly_seed, 10),
+        ];
+
+        for (schema, expected_count) in schemas {
+            let file = tempfile::NamedTempFile::new().unwrap();
+            let conn = Connection::open(file.path()).unwrap();
+            conn.execute_batch(&schema).unwrap();
+
+            let backends =
+                SqliteBackendRepository::load_from_sqlite(file.path().to_str().unwrap()).unwrap();
+
+            assert_eq!(backends.len(), expected_count);
+            assert!(backends.iter().all(|backend| backend.country.len() == 2));
+        }
+    }
+
+    /// `task node:add` grava sem país: a linha entra com o país da região e não derruba as outras.
+    #[test]
+    fn test_null_country_falls_back_to_region() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let conn = Connection::open(file.path()).unwrap();
+        conn.execute_batch(include_str!("../../../sql/create_routing_db.sql"))
+            .unwrap();
+        conn.execute_batch("UPDATE backends SET country = NULL WHERE id = 'eu-node-1'")
+            .unwrap();
+
+        let backends =
+            SqliteBackendRepository::load_from_sqlite(file.path().to_str().unwrap()).unwrap();
+
+        let backend = backends.iter().find(|b| b.id == "eu-node-1").unwrap();
+        assert_eq!(backend.country, "DE");
+        assert_eq!(backends.len(), 3);
     }
 
     #[test]

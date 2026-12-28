@@ -12,6 +12,7 @@ slug: /
 
 - **Roteamento Geo-Aware**: Direciona clientes para o backend regional mais próximo usando MaxMind GeoIP
 - **Afinidade de Cliente**: Sessões persistentes com TTL configurável garantem atribuição consistente de backend
+- **Failover Automático**: Health checks ativos e retry de conexão mantêm os clientes longe de backends fora do ar, sem configuração
 - **Balanceamento de Carga Ponderado**: Pontuação inteligente baseada em região, carga e peso do backend
 - **Limites Soft/Hard**: Degradação graciosa com limites de conexão por backend
 - **Configuração Dinâmica**: Hot-reload do banco de roteamento sem reinicialização
@@ -39,13 +40,14 @@ git clone https://github.com/andrebassi/edgeproxy.git
 cd edgeproxy
 
 # Build e execução
-task build
-task run
+task build:release
+task db:init
+task run:release
 
 # Ou com Docker
-task docker-build
-task docker-up
-task docker-test
+task docker:build
+task docker:up
+task docker:test
 ```
 
 ## Stack Tecnológica
@@ -63,5 +65,6 @@ task docker-test
 
 - [Primeiros Passos](./getting-started) - Instalação e primeira execução
 - [Arquitetura](./architecture) - Deep dive no design do sistema
+- [Failover](./internals/failover) - O que acontece quando um backend cai
 - [Configuração](./configuration) - Variáveis de ambiente e opções
 - [Deploy com Docker](./deployment/docker) - Deployment baseado em containers

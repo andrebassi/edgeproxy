@@ -10,12 +10,12 @@ O edgeProxy é configurado inteiramente através de variáveis de ambiente. Esta
 
 | Seção | Descrição |
 |-------|-----------|
-| [Variáveis de Ambiente](./environment-variables) | Configurações core, TLS, DNS, API |
+| [Variáveis de Ambiente](./environment-variables) | Configurações core, health checks, TLS, DNS, API |
 | [Schema do Banco de Dados](./database-schema) | Estrutura da tabela de roteamento |
 | [DNS Interno](./dns-server) | Resolução geo-aware do domínio `.internal` |
 | [API de Auto-Discovery](./auto-discovery-api) | Registro dinâmico de backends |
 | [Replicação Built-in](./replication) | Sync distribuído SQLite (SWIM + QUIC) |
-| [Componentes de Infraestrutura](./infrastructure) | Rate limiting, circuit breaker, métricas |
+| [Componentes de Infraestrutura](./infrastructure) | Health checks, rate limiting, circuit breaker, métricas |
 
 ## Quick Start
 

@@ -6,6 +6,12 @@ sidebar_position: 6
 
 edgeProxy v0.3.0 includes **built-in SQLite replication** for automatic state synchronization across multiple POPs. This document provides a deep-dive into how the replication system works, targeted at developers who want to understand the internals.
 
+:::caution Current limitation
+With `EDGEPROXY_REPLICATION_ENABLED=true` the binary starts the gossip and QUIC services, but changes to `routing.db` are **not propagated yet**: replication uses its own database (`state.db`) and nothing in the binary records changes into it. The protocol described below is implemented and tested at the library level. Until it is wired in, distribute `routing.db` to each POP by other means.
+
+The variables for gossip and sync intervals, node mode and mDNS shown on this page are not read by the binary; see [Environment Variables](./environment-variables#built-in-replication-settings) for the effective list.
+:::
+
 ## Overview
 
 The built-in replication system enables automatic synchronization of `routing.db` across multiple POPs (Points of Presence). When a backend is registered at one POP, it automatically propagates to all other POPs in the cluster.

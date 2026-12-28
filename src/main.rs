@@ -6,9 +6,10 @@
 
 use edge_proxy::adapters::inbound::{ApiServer, DnsServer, TcpServer, TlsConfig, TlsServer};
 use edge_proxy::adapters::outbound::{
-    DashMapBindingRepository, DashMapMetricsStore,
+    DashMapBindingRepository, DashMapMetricsStore, HealthAwareBackendRepository,
     MaxMindGeoResolver, SqliteBackendRepository,
 };
+use edge_proxy::infrastructure::HealthChecker;
 use edge_proxy::domain::ports::BackendRepository;
 use edge_proxy::application::ProxyService;
 use edge_proxy::config::load_config;
@@ -23,6 +24,12 @@ use tracing_subscriber::fmt::format::FmtSpan;
 #[cfg_attr(coverage_nightly, coverage(off))]
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // 🔴 O rustls 0.23 exige UM provedor de criptografia por processo. O nosso declara `ring`, mas uma dependência
+    // traz também o `aws-lc-rs`; com os dois compilados nenhum vira padrão, e o modo TLS entrava em pânico no arranque
+    // ("Could not automatically determine the process-level CryptoProvider" — medido em 03/10/2026). Instalar o `ring`
+    // antes de tudo fecha a escolha. Ignorar o `Err` é seguro: ele só acontece se outro já foi instalado.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
     // Load configuration from environment
     let cfg = load_config()?;
 
@@ -55,7 +62,15 @@ async fn main() -> anyhow::Result<()> {
         tracing::info!("using SQLite backend repository (path={})", cfg.db_path);
         let repo = Arc::new(SqliteBackendRepository::new());
         repo.start_sync(cfg.db_path.clone(), cfg.db_reload_secs);
-        repo
+
+        if cfg.health_check_enabled {
+            // A sonda lê do repositório cru; se lesse do filtrado, backend reprovado nunca voltaria.
+            let checker = Arc::new(HealthChecker::new(cfg.health_check_config()));
+            checker.clone().start(repo.clone());
+            Arc::new(HealthAwareBackendRepository::new(repo, checker))
+        } else {
+            repo
+        }
     };
 
     // Binding repository (DashMap)
@@ -208,6 +223,13 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("  Region: {}", cfg.region);
     tracing::info!("───────────────────────────────────────────────────────────");
     tracing::info!("  [✓] TCP Proxy:    {}", cfg.listen_addr);
+
+    if cfg.health_check_enabled {
+        let probe = cfg.health_check_http_path.clone().unwrap_or_else(|| "tcp".to_string());
+        tracing::info!("  [✓] Health Check: {} a cada {}s", probe, cfg.health_check_interval_secs);
+    } else {
+        tracing::info!("  [ ] Health Check: disabled");
+    }
 
     if cfg.tls_enabled {
         let tls_addr = cfg.tls_listen_addr.clone().unwrap_or_else(|| "0.0.0.0:8443".to_string());

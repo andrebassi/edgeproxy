@@ -49,7 +49,7 @@ tasks:
 
   size:
     desc: Show binary size breakdown
-    deps: [build:release]
+    deps: [":build:release"]
     cmds:
       - cargo bloat --release -n 20 || echo "Run cargo install cargo-bloat"
 

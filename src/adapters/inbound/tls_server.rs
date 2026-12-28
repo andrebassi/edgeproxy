@@ -3,6 +3,7 @@
 //! Accepts TLS-encrypted TCP connections and proxies them to backends.
 //! Supports certificate loading from files or self-signed generation for testing.
 
+use super::backend_connector::{connect_with_failover, CONNECT_TIMEOUT};
 use crate::application::ProxyService;
 use crate::domain::entities::GeoInfo;
 use crate::domain::ports::GeoResolver;
@@ -12,7 +13,7 @@ use std::io::BufReader;
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio::io::{self, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::RwLock;
@@ -154,53 +155,20 @@ impl TlsServer {
             service.resolve_geo(client_ip)
         };
 
-        // Resolve backend
-        let backend = match service.resolve_backend_with_geo(client_ip, client_geo).await {
-            Some(b) => b,
-            None => {
-                tracing::warn!("no backend available for TLS client {}", client_ip);
-                return Ok(());
-            }
+        // Resolve e conecta, passando ao próximo backend quando a conexão falha
+        let Some(connection) =
+            connect_with_failover(&service, client_ip, client_geo, CONNECT_TIMEOUT).await
+        else {
+            return Ok(());
         };
-
-        // Format backend address
-        let backend_addr = if backend.wg_ip.contains(':') {
-            format!("[{}]:{}", backend.wg_ip, backend.port)
-        } else {
-            format!("{}:{}", backend.wg_ip, backend.port)
-        };
-
-        tracing::debug!(
-            "TLS proxying {} -> {} ({})",
-            client_ip,
-            backend.id,
-            backend_addr
-        );
-
-        // Connect to backend and measure RTT
-        let t0 = Instant::now();
-        let backend_stream = match TcpStream::connect(&backend_addr).await {
-            Ok(s) => s,
-            Err(e) => {
-                tracing::error!(
-                    "TLS: failed to connect to backend {} at {}: {:?}",
-                    backend.id,
-                    backend_addr,
-                    e
-                );
-                service.clear_binding(client_ip).await;
-                return Ok(());
-            }
-        };
-        let rtt_ms = t0.elapsed().as_millis() as u64;
 
         // Record metrics
-        let backend_id = backend.id.clone();
+        let backend_id = connection.backend.id;
         service.record_connection_start(&backend_id);
-        service.record_rtt(&backend_id, rtt_ms);
+        service.record_rtt(&backend_id, connection.rtt_ms);
 
         // Perform bidirectional copy (TLS client <-> plain backend)
-        let result = Self::proxy_bidirectional(tls_stream, backend_stream).await;
+        let result = Self::proxy_bidirectional(tls_stream, connection.stream).await;
 
         // Record connection end
         service.record_connection_end(&backend_id);

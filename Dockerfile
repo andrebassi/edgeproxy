@@ -1,9 +1,16 @@
 # Build stage
-FROM rust:1.83-alpine AS builder
+# As dependências atuais exigem Rust 1.89 ou mais novo
+FROM rust:1.98-alpine AS builder
 
 RUN apk add --no-cache musl-dev sqlite-dev
 
 WORKDIR /app
+
+# Banco GeoIP que o include_bytes! embute no binário. Não é versionado: usa a cópia local quando existe
+# (o [b] torna o arquivo opcional no COPY) e, senão, baixa o mesmo arquivo do CI de release
+COPY Cargo.toml GeoLite2-Country.mmd[b] ./
+RUN [ -f GeoLite2-Country.mmdb ] || timeout 120 wget -O GeoLite2-Country.mmdb \
+    https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-Country.mmdb
 
 # Copy manifests
 COPY Cargo.toml Cargo.lock* ./
