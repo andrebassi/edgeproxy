@@ -1,0 +1,219 @@
+/* Palco com a mesma proporção da malha de pontos (160 x 72): fora dela, os pontos virariam elipses. */
+.stage {
+  position: relative;
+  aspect-ratio: 160 / 72;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* A área de toque é maior que o marcador, para funcionar com o dedo. */
+.server {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ep-text);
+  font-family: inherit;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.marker {
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--ep-text);
+  border-radius: 50%;
+  background: var(--ep-background);
+  transition: transform 0.2s ease-out, background 0.2s, border-color 0.2s;
+}
+
+.server:hover .marker {
+  transform: scale(1.35);
+}
+
+.server:focus-visible {
+  outline: 3px solid var(--ep-traffic-text);
+  outline-offset: -4px;
+  border-radius: 50%;
+}
+
+.down .marker {
+  border-color: var(--ep-alert);
+  background: var(--ep-alert);
+}
+
+/* Fora da rota: vazado e riscado, para a diferença não depender só da cor. */
+.out .marker {
+  border-style: dashed;
+  background: var(--ep-background);
+}
+
+.city {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + 15px);
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ep-background) 82%, transparent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.down .city {
+  color: var(--ep-alert);
+  text-decoration: line-through;
+}
+
+.console {
+  display: flex;
+  align-items: center;
+  gap: 1rem 2.5rem;
+  margin-bottom: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ep-line);
+}
+
+.status {
+  flex: 1 1 20rem;
+  min-height: 3em;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.counts {
+  display: flex;
+  gap: 2rem;
+  margin: 0;
+}
+
+.counts div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.counts dt {
+  color: var(--ep-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.counts dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-stretch: 115%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pause {
+  min-width: 6.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--ep-line);
+  border-radius: 4px;
+  background: none;
+  color: var(--ep-text);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.pause:hover {
+  border-color: var(--ep-text);
+}
+
+.caption {
+  margin: 0.75rem 0 0;
+  color: var(--ep-muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 996px) {
+  .console {
+    flex-wrap: wrap;
+  }
+
+  .status {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Sem espaço para sete nomes: aparece só o do servidor que caiu, os demais ficam no aria-label. */
+  .city {
+    display: none;
+  }
+
+  .down .city {
+    display: block;
+    top: calc(50% + 20px);
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .marker {
+    width: 13px;
+    height: 13px;
+  }
+
+  /* No celular a frase vem antes do mapa e o placar depois: assim o mapa cabe na primeira tela. */
+  .map {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .console {
+    display: contents;
+  }
+
+  .status {
+    flex: none;
+    order: -1;
+    padding-top: 1rem;
+    border-top: 1px solid var(--ep-line);
+  }
+
+  .stage {
+    order: 0;
+  }
+
+  .counts {
+    order: 1;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 1rem 0;
+  }
+
+  .pause {
+    order: 2;
+    align-self: flex-start;
+  }
+
+  .caption {
+    order: 3;
+  }
+
+  .counts dt {
+    max-width: 7rem;
+    line-height: 1.3;
+  }
+
+  .status {
+    min-height: 4.5em;
+  }
+}

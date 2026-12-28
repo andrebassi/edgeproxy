@@ -1,30 +1,154 @@
-/**
- * Any CSS included here will be global. The classic template
- * bundles Infima by default. Infima is a CSS framework designed to
- * work well for content-centric websites.
- */
+/* Fontes servidas pelo próprio site. O arquivo wdth traz também o eixo de largura, usado nos títulos. */
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/spline-sans-mono/wght.css';
 
-/* You can override the default Infima variables here. */
+/*
+ * Paleta de carta náutica: papel e tinta no claro, mar à noite no escuro.
+ * Amarelo é sempre tráfego; vermelho é sempre falha. Nenhum dos dois aparece como enfeite.
+ */
 :root {
-  --ifm-color-primary: #2e8555;
-  --ifm-color-primary-dark: #29784c;
-  --ifm-color-primary-darker: #277148;
-  --ifm-color-primary-darkest: #205d3b;
-  --ifm-color-primary-light: #33925d;
-  --ifm-color-primary-lighter: #359962;
-  --ifm-color-primary-lightest: #3cad6e;
-  --ifm-code-font-size: 95%;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
+  --ep-ink: #0b1d3a;
+  --ep-background: #f2f5f9;
+  --ep-surface: #e4eaf2;
+  --ep-text: #0b1d3a;
+  --ep-muted: #4c6080;
+  --ep-line: #bfcbdb;
+  --ep-land: #b3c2d6;
+  --ep-client: #4c6080;
+  --ep-traffic: #ffc62e;
+  --ep-traffic-strong: #ffb300;
+  /* Amarelo não tem contraste sobre papel: no claro, linhas e texto usam azul de tinta. */
+  --ep-traffic-line: #1d4fb8;
+  --ep-traffic-text: #1d4fb8;
+  --ep-alert: #c93616;
+
+  --ifm-color-primary: #1d4fb8;
+  --ifm-color-primary-dark: #1a47a6;
+  --ifm-color-primary-darker: #19439c;
+  --ifm-color-primary-darkest: #143781;
+  --ifm-color-primary-light: #2057ca;
+  --ifm-color-primary-lighter: #225cd4;
+  --ifm-color-primary-lightest: #4072e0;
+
+  --ifm-font-family-base: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ifm-font-family-monospace: 'Spline Sans Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  --ifm-code-font-size: 90%;
+  --ifm-line-height-base: 1.6;
+  --ifm-global-radius: 4px;
+  --ifm-code-border-radius: 4px;
+  --ifm-background-color: var(--ep-background);
+  --ifm-background-surface-color: var(--ep-background);
+  --ifm-font-color-base: var(--ep-text);
+  --ifm-heading-color: var(--ep-text);
+  --ifm-toc-border-color: var(--ep-line);
+  --ifm-table-border-color: var(--ep-line);
+  --ifm-table-stripe-background: transparent;
+  --ifm-table-head-background: var(--ep-surface);
+  --ifm-hr-border-color: var(--ep-line);
+  --ifm-navbar-shadow: none;
+  --ifm-navbar-background-color: var(--ep-background);
+  --ifm-footer-background-color: #0b1d3a;
+  --docusaurus-highlighted-code-line-bg: rgb(29 79 184 / 14%);
 }
 
-/* For readability concerns, you should choose a lighter palette in dark mode. */
 [data-theme='dark'] {
-  --ifm-color-primary: #25c2a0;
-  --ifm-color-primary-dark: #21af90;
-  --ifm-color-primary-darker: #1fa588;
-  --ifm-color-primary-darkest: #1a8870;
-  --ifm-color-primary-light: #29d5b0;
-  --ifm-color-primary-lighter: #32d8b4;
-  --ifm-color-primary-lightest: #4fddbf;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+  --ep-background: #0b1d3a;
+  --ep-surface: #132a50;
+  --ep-text: #edf2fa;
+  --ep-muted: #a3b6d3;
+  --ep-line: #2b4670;
+  --ep-land: #34548a;
+  --ep-client: #8fa9d1;
+  --ep-traffic-line: #ffc62e;
+  --ep-traffic-text: #ffc62e;
+  --ep-alert: #ff7354;
+
+  --ifm-color-primary: #9cc4ff;
+  --ifm-color-primary-dark: #75adff;
+  --ifm-color-primary-darker: #61a2ff;
+  --ifm-color-primary-darkest: #2680ff;
+  --ifm-color-primary-light: #c3dbff;
+  --ifm-color-primary-lighter: #d7e7ff;
+  --ifm-color-primary-lightest: #ffffff;
+  --ifm-background-color: var(--ep-background);
+  --ifm-background-surface-color: var(--ep-background);
+  --ifm-navbar-background-color: var(--ep-background);
+  --ifm-footer-background-color: #081730;
+  --docusaurus-highlighted-code-line-bg: rgb(255 198 46 / 14%);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ep-traffic-text);
+  outline-offset: 2px;
+}
+
+.navbar {
+  border-bottom: 1px solid var(--ep-line);
+}
+
+.navbar__title {
+  font-size: 1.125rem;
+  font-stretch: 118%;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+/* Títulos largos dão à documentação a mesma voz da home. */
+.markdown h1,
+.markdown h2 {
+  font-stretch: 114%;
+  font-weight: 750;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+.markdown h1:first-child {
+  --ifm-h1-font-size: clamp(2.125rem, 4.5vw, 3rem);
+  line-height: 1.08;
+}
+
+.markdown > h2 {
+  --ifm-h2-font-size: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--ep-line);
+}
+
+.markdown > p,
+.markdown > ul,
+.markdown > ol {
+  max-width: 44rem;
+}
+
+.markdown table {
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown th {
+  text-align: start;
+}
+
+/* Os diagramas têm fundo escuro próprio; o arredondamento os assenta no papel do tema claro. */
+.markdown img {
+  border-radius: 6px;
+}
+
+/* Marca a página atual pelo peso e pelo fundo, sem depender só da cor. */
+.menu__link--active:not(.menu__link--sublist) {
+  background: var(--ep-traffic);
+  color: var(--ep-ink);
+  font-weight: 650;
+}
+
+.menu__link--active:not(.menu__link--sublist):hover {
+  background: var(--ep-traffic-strong);
+  color: var(--ep-ink);
+}
+
+/* O Infima fixa um cinza próprio no rodapé escuro. */
+.footer--dark {
+  --ifm-footer-background-color: #081730;
+}
+
+.footer a {
+  color: #ffc62e;
 }

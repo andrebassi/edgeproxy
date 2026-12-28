@@ -1,0 +1,77 @@
+/* Desenhado sobre a faixa amarela: tudo em tinta, sem segunda cor. */
+.timeline {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.lane,
+.gap,
+.route,
+.cross {
+  fill: none;
+  stroke: var(--ep-ink);
+}
+
+.lane {
+  stroke-width: 5;
+}
+
+.gap {
+  stroke-width: 2;
+  stroke-dasharray: 3 9;
+}
+
+.cross {
+  stroke-width: 5;
+}
+
+.route {
+  stroke-width: 2;
+}
+
+.landing {
+  fill: var(--ep-ink);
+}
+
+/* O estado final é o padrão do CSS: sem animação ou sem JavaScript, o desenho aparece inteiro. */
+@media (prefers-reduced-motion: no-preference) {
+  .seen .route {
+    stroke-dasharray: 1;
+    animation: draw 0.45s ease-out var(--delay) backwards;
+  }
+
+  .seen .landing {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: land 0.3s ease-out calc(var(--delay) + 0.35s) backwards;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes land {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* Em tela estreita o desenho encolhe; traços mais grossos mantêm a leitura. */
+@media (max-width: 720px) {
+  .route {
+    stroke-width: 4;
+  }
+
+  .lane,
+  .cross {
+    stroke-width: 9;
+  }
+
+  .gap {
+    stroke-width: 4;
+  }
+}
