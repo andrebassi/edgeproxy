@@ -4,9 +4,18 @@ on:
   push:
     tags:
       - 'v*'
+  # Relança uma tag que já existe, sem precisar movê-la.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag existente a publicar (ex. v0.4.0)
+        required: true
 
 permissions:
   contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build:
@@ -25,10 +34,17 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      # O .cargo/config.toml aponta para os linkers do Mac, que não existem
+      # na imagem do cross; sem o arquivo, o cross usa os dele.
+      - name: Drop macOS linker config
+        run: rm -f .cargo/config.toml
 
       - name: Download GeoLite2 database
         run: |
-          curl -L -o GeoLite2-Country.mmdb "https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-Country.mmdb"
+          curl -fL -o GeoLite2-Country.mmdb "https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-Country.mmdb"
           ls -la GeoLite2-Country.mmdb
 
       - name: Set up Rust
@@ -52,14 +68,46 @@ jobs:
           name: edge-proxy-${{ matrix.os }}-${{ matrix.arch }}
           path: dist/edge-proxy-${{ matrix.os }}-${{ matrix.arch }}
 
+  # Executa cada binário na arquitetura dele e confere a versão com a tag.
+  smoke:
+    name: Smoke test
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Download binary
+        uses: actions/download-artifact@v4
+        with:
+          name: edge-proxy-linux-${{ matrix.arch }}
+
+      - name: Run binary and check version
+        env:
+          EDGEPROXY_LISTEN_ADDR: 127.0.0.1:18080
+          EDGEPROXY_TLS_ENABLED: 'true'
+          EDGEPROXY_TLS_LISTEN_ADDR: 127.0.0.1:18443
+        run: |
+          chmod +x edge-proxy-linux-${{ matrix.arch }}
+          ./edge-proxy-linux-${{ matrix.arch }} > proxy.log 2>&1 &
+          pid=$!
+          sleep 3
+          cat proxy.log
+          kill -0 "$pid"
+          grep -F "edgeProxy ${TAG} - Startup Summary" proxy.log
+          timeout 5 bash -c '</dev/tcp/127.0.0.1/18080'
+          timeout 5 bash -c '</dev/tcp/127.0.0.1/18443'
+          kill "$pid"
+
   release:
     name: Create Release
-    needs: build
+    needs: [build, smoke]
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
@@ -76,9 +124,10 @@ jobs:
           cat checksums.txt
 
       - name: Create Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
-          name: ${{ github.ref_name }}
+          tag_name: ${{ env.TAG }}
+          name: ${{ env.TAG }}
           draft: false
           prerelease: false
           generate_release_notes: true
@@ -87,7 +136,7 @@ jobs:
             dist/edge-proxy-linux-arm64
             dist/checksums.txt
           body: |
-            ## edgeProxy ${{ github.ref_name }}
+            ## edgeProxy ${{ env.TAG }}
 
             Distributed TCP proxy for geo-aware load balancing across multiple regions.
 
@@ -102,7 +151,7 @@ jobs:
 
             ```bash
             # Download (Linux amd64)
-            curl -L -o edge-proxy https://github.com/andrebassi/edgeproxy/releases/download/${{ github.ref_name }}/edge-proxy-linux-amd64
+            curl -L -o edge-proxy https://github.com/andrebassi/edgeproxy/releases/download/${{ env.TAG }}/edge-proxy-linux-amd64
             chmod +x edge-proxy
             sudo mv edge-proxy /usr/local/bin/
             ```
