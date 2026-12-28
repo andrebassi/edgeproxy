@@ -3,12 +3,13 @@
 //! Accepts TCP connections and proxies them to backends
 //! using the application service layer.
 
+use super::backend_connector::{connect_with_failover, CONNECT_TIMEOUT};
 use crate::application::ProxyService;
 use crate::domain::entities::GeoInfo;
 use crate::domain::ports::GeoResolver;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio::io::{self, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::RwLock;
@@ -87,54 +88,20 @@ impl TcpServer {
             service.resolve_geo(client_ip)
         };
 
-        // Resolve backend
-        let backend = match service.resolve_backend_with_geo(client_ip, client_geo).await {
-            Some(b) => b,
-            None => {
-                tracing::warn!("no backend available for {}", client_ip);
-                return Ok(());
-            }
+        // Resolve e conecta, passando ao próximo backend quando a conexão falha
+        let Some(connection) =
+            connect_with_failover(&service, client_ip, client_geo, CONNECT_TIMEOUT).await
+        else {
+            return Ok(());
         };
-
-        // Format backend address
-        let backend_addr = if backend.wg_ip.contains(':') {
-            format!("[{}]:{}", backend.wg_ip, backend.port)
-        } else {
-            format!("{}:{}", backend.wg_ip, backend.port)
-        };
-
-        tracing::debug!(
-            "proxying {} -> {} ({})",
-            client_ip,
-            backend.id,
-            backend_addr
-        );
-
-        // Connect to backend and measure RTT
-        let t0 = Instant::now();
-        let backend_stream = match TcpStream::connect(&backend_addr).await {
-            Ok(s) => s,
-            Err(e) => {
-                tracing::error!(
-                    "failed to connect to backend {} at {}: {:?}",
-                    backend.id,
-                    backend_addr,
-                    e
-                );
-                // Clear binding on connection failure
-                service.clear_binding(client_ip).await;
-                return Ok(());
-            }
-        };
-        let rtt_ms = t0.elapsed().as_millis() as u64;
 
         // Record metrics
-        let backend_id = backend.id.clone();
+        let backend_id = connection.backend.id;
         service.record_connection_start(&backend_id);
-        service.record_rtt(&backend_id, rtt_ms);
+        service.record_rtt(&backend_id, connection.rtt_ms);
 
         // Perform bidirectional copy
-        let result = Self::proxy_bidirectional(client_stream, backend_stream).await;
+        let result = Self::proxy_bidirectional(client_stream, connection.stream).await;
 
         // Record connection end
         service.record_connection_end(&backend_id);

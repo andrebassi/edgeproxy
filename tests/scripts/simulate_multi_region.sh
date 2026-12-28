@@ -50,20 +50,20 @@ echo -e "${YELLOW}Setting up routing.db with 9 backends (3 per region)...${NC}"
 
 sqlite3 routing.db << 'EOF'
 DELETE FROM backends;
-INSERT INTO backends (id, app, region, wg_ip, port, healthy, weight, soft_limit, hard_limit)
+INSERT INTO backends (id, app, region, country, wg_ip, port, healthy, weight, soft_limit, hard_limit)
 VALUES
   -- South America backends
-  ('sa-node-1', 'myapp', 'sa', '127.0.0.1', 9001, 1, 2, 50, 100),
-  ('sa-node-2', 'myapp', 'sa', '127.0.0.1', 9002, 1, 1, 50, 100),
-  ('sa-node-3', 'myapp', 'sa', '127.0.0.1', 9003, 1, 1, 50, 100),
+  ('sa-node-1', 'myapp', 'sa', 'BR', '127.0.0.1', 9001, 1, 2, 50, 100),
+  ('sa-node-2', 'myapp', 'sa', 'BR', '127.0.0.1', 9002, 1, 1, 50, 100),
+  ('sa-node-3', 'myapp', 'sa', 'BR', '127.0.0.1', 9003, 1, 1, 50, 100),
   -- US backends
-  ('us-node-1', 'myapp', 'us', '127.0.0.1', 9011, 1, 2, 50, 100),
-  ('us-node-2', 'myapp', 'us', '127.0.0.1', 9012, 1, 1, 50, 100),
-  ('us-node-3', 'myapp', 'us', '127.0.0.1', 9013, 1, 1, 50, 100),
+  ('us-node-1', 'myapp', 'us', 'US', '127.0.0.1', 9011, 1, 2, 50, 100),
+  ('us-node-2', 'myapp', 'us', 'US', '127.0.0.1', 9012, 1, 1, 50, 100),
+  ('us-node-3', 'myapp', 'us', 'US', '127.0.0.1', 9013, 1, 1, 50, 100),
   -- EU backends
-  ('eu-node-1', 'myapp', 'eu', '127.0.0.1', 9021, 1, 2, 50, 100),
-  ('eu-node-2', 'myapp', 'eu', '127.0.0.1', 9022, 1, 1, 50, 100),
-  ('eu-node-3', 'myapp', 'eu', '127.0.0.1', 9023, 1, 1, 50, 100);
+  ('eu-node-1', 'myapp', 'eu', 'DE', '127.0.0.1', 9021, 1, 2, 50, 100),
+  ('eu-node-2', 'myapp', 'eu', 'DE', '127.0.0.1', 9022, 1, 1, 50, 100),
+  ('eu-node-3', 'myapp', 'eu', 'DE', '127.0.0.1', 9023, 1, 1, 50, 100);
 EOF
 
 echo -e "${GREEN}Backends configured:${NC}"

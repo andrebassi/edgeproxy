@@ -1,4 +1,6 @@
+use crate::infrastructure::{HealthCheckConfig, HealthCheckType};
 use serde::Deserialize;
+use std::time::Duration;
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct Config {
@@ -11,6 +13,15 @@ pub struct Config {
     pub binding_ttl_secs: u64,
     pub binding_gc_interval_secs: u64,
     pub debug: bool,
+
+    // Sonda ativa dos backends (failover)
+    pub health_check_enabled: bool,
+    pub health_check_interval_secs: u64,
+    pub health_check_timeout_secs: u64,
+    /// `None` sonda por TCP; `Some(caminho)` faz GET HTTP e exige 2xx.
+    pub health_check_http_path: Option<String>,
+    pub health_healthy_threshold: u32,
+    pub health_unhealthy_threshold: u32,
 
     // TLS settings
     pub tls_enabled: bool,
@@ -49,6 +60,12 @@ impl Default for Config {
             binding_ttl_secs: 600,
             binding_gc_interval_secs: 60,
             debug: false,
+            health_check_enabled: true,
+            health_check_interval_secs: 5,
+            health_check_timeout_secs: 2,
+            health_check_http_path: None,
+            health_healthy_threshold: 2,
+            health_unhealthy_threshold: 3,
             tls_enabled: false,
             tls_cert_path: None,
             tls_key_path: None,
@@ -70,6 +87,47 @@ impl Default for Config {
     }
 }
 
+impl Config {
+    /// Traduz as variáveis `EDGEPROXY_HEALTH_*` para a configuração da sonda.
+    pub fn health_check_config(&self) -> HealthCheckConfig {
+        HealthCheckConfig {
+            // Intervalo zero faz o `tokio::time::interval` entrar em pânico.
+            interval: Duration::from_secs(self.health_check_interval_secs.max(1)),
+            timeout: Duration::from_secs(self.health_check_timeout_secs.max(1)),
+            healthy_threshold: self.health_healthy_threshold,
+            unhealthy_threshold: self.health_unhealthy_threshold,
+            check_type: match &self.health_check_http_path {
+                Some(path) => HealthCheckType::Http { path: path.clone() },
+                None => HealthCheckType::Tcp,
+            },
+        }
+    }
+}
+
+/// Lê uma variável numérica; ausente ou inválida, usa o padrão.
+fn env_number<T: std::str::FromStr>(name: &str, default: T) -> T {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(default)
+}
+
+/// Decide o caminho HTTP da sonda a partir de `EDGEPROXY_HEALTH_CHECK_TYPE` e `_PATH`.
+///
+/// Tipo desconhecido é erro de arranque: cair calado no TCP esconderia que a checagem pedida não está valendo.
+fn load_health_check_http_path() -> anyhow::Result<Option<String>> {
+    let check_type = std::env::var("EDGEPROXY_HEALTH_CHECK_TYPE").unwrap_or_else(|_| "tcp".to_string());
+    match check_type.to_lowercase().as_str() {
+        "tcp" => Ok(None),
+        "http" => {
+            let path = std::env::var("EDGEPROXY_HEALTH_CHECK_PATH").unwrap_or_else(|_| "/health".to_string());
+            Ok(Some(format!("/{}", path.trim_start_matches('/'))))
+        }
+        other => anyhow::bail!("EDGEPROXY_HEALTH_CHECK_TYPE inválido: {other} (use tcp ou http)"),
+    }
+}
+
+/// Monta a configuração a partir do ambiente; só falha quando um valor inválido mudaria o comportamento calado.
 pub fn load_config() -> anyhow::Result<Config> {
     let listen_addr = std::env::var("EDGEPROXY_LISTEN_ADDR")
         .unwrap_or_else(|_| "0.0.0.0:8080".to_string());
@@ -98,6 +156,12 @@ pub fn load_config() -> anyhow::Result<Config> {
         .unwrap_or(60);
 
     let debug = std::env::var("DEBUG").is_ok();
+
+    // Ligada por padrão: sem ela, backend caído só sai da rota quando alguém grava healthy=0 no banco
+    let health_check_enabled = std::env::var("EDGEPROXY_HEALTH_CHECK_ENABLED")
+        .map(|v| v == "1" || v.to_lowercase() == "true")
+        .unwrap_or(true);
+    let health_check_http_path = load_health_check_http_path()?;
 
     // TLS settings
     let tls_enabled = std::env::var("EDGEPROXY_TLS_ENABLED")
@@ -164,6 +228,12 @@ pub fn load_config() -> anyhow::Result<Config> {
         binding_ttl_secs,
         binding_gc_interval_secs,
         debug,
+        health_check_enabled,
+        health_check_interval_secs: env_number("EDGEPROXY_HEALTH_CHECK_INTERVAL_SECS", 5),
+        health_check_timeout_secs: env_number("EDGEPROXY_HEALTH_CHECK_TIMEOUT_SECS", 2),
+        health_check_http_path,
+        health_healthy_threshold: env_number("EDGEPROXY_HEALTH_HEALTHY_THRESHOLD", 2),
+        health_unhealthy_threshold: env_number("EDGEPROXY_HEALTH_UNHEALTHY_THRESHOLD", 3),
         tls_enabled,
         tls_cert_path,
         tls_key_path,
@@ -189,6 +259,61 @@ pub fn load_config() -> anyhow::Result<Config> {
 mod tests {
     use super::*;
 
+    /// Serializa os testes deste módulo: variável de ambiente é do processo inteiro, e o cargo roda em paralelo.
+    fn lock_env() -> std::sync::MutexGuard<'static, ()> {
+        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        // Um teste que falhou envenena o mutex; os demais não devem cair junto.
+        ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Sonda ligada sem configurar nada, e desligável.
+    #[test]
+    fn test_health_check_enabled_by_default() {
+        let _env = lock_env();
+        let cfg = load_config().unwrap();
+        assert!(cfg.health_check_enabled);
+        assert!(matches!(cfg.health_check_config().check_type, HealthCheckType::Tcp));
+
+        std::env::set_var("EDGEPROXY_HEALTH_CHECK_ENABLED", "false");
+        let cfg = load_config().unwrap();
+        std::env::remove_var("EDGEPROXY_HEALTH_CHECK_ENABLED");
+        assert!(!cfg.health_check_enabled);
+    }
+
+    /// Modo HTTP: caminho sem barra é corrigido, limiares são lidos e intervalo zero não derruba o proxy.
+    #[test]
+    fn test_health_check_http_settings() {
+        let _env = lock_env();
+        let vars = [
+            ("EDGEPROXY_HEALTH_CHECK_TYPE", "HTTP"),
+            ("EDGEPROXY_HEALTH_CHECK_PATH", "ready"),
+            ("EDGEPROXY_HEALTH_CHECK_INTERVAL_SECS", "0"),
+            ("EDGEPROXY_HEALTH_CHECK_TIMEOUT_SECS", "7"),
+            ("EDGEPROXY_HEALTH_HEALTHY_THRESHOLD", "4"),
+            ("EDGEPROXY_HEALTH_UNHEALTHY_THRESHOLD", "abc"),
+        ];
+        vars.iter().for_each(|(name, value)| std::env::set_var(name, value));
+        let probe = load_config().map(|cfg| cfg.health_check_config());
+        vars.iter().for_each(|(name, _)| std::env::remove_var(name));
+
+        let probe = probe.unwrap();
+        assert!(matches!(probe.check_type, HealthCheckType::Http { path } if path == "/ready"));
+        assert_eq!(probe.interval, Duration::from_secs(1));
+        assert_eq!(probe.timeout, Duration::from_secs(7));
+        assert_eq!(probe.healthy_threshold, 4);
+        assert_eq!(probe.unhealthy_threshold, 3); // valor inválido volta ao padrão
+    }
+
+    /// Tipo desconhecido impede o arranque.
+    #[test]
+    fn test_health_check_rejects_unknown_type() {
+        let _env = lock_env();
+        std::env::set_var("EDGEPROXY_HEALTH_CHECK_TYPE", "icmp");
+        let result = load_config();
+        std::env::remove_var("EDGEPROXY_HEALTH_CHECK_TYPE");
+        assert!(result.unwrap_err().to_string().contains("icmp"));
+    }
+
     #[test]
     fn test_default_config() {
         let cfg = Config::default();
@@ -202,6 +327,7 @@ mod tests {
 
     #[test]
     fn test_load_config_defaults() {
+        let _env = lock_env();
         std::env::remove_var("EDGEPROXY_LISTEN_ADDR");
         std::env::remove_var("EDGEPROXY_REGION");
 
@@ -213,6 +339,7 @@ mod tests {
 
     #[test]
     fn test_tls_config_disabled_by_default() {
+        let _env = lock_env();
         std::env::remove_var("EDGEPROXY_TLS_ENABLED");
         let cfg = load_config().unwrap();
         assert!(!cfg.tls_enabled);
@@ -220,6 +347,7 @@ mod tests {
 
     #[test]
     fn test_api_config_disabled_by_default() {
+        let _env = lock_env();
         std::env::remove_var("EDGEPROXY_API_ENABLED");
         let cfg = load_config().unwrap();
         assert!(!cfg.api_enabled);
@@ -227,6 +355,7 @@ mod tests {
 
     #[test]
     fn test_dns_config_disabled_by_default() {
+        let _env = lock_env();
         std::env::remove_var("EDGEPROXY_DNS_ENABLED");
         let cfg = load_config().unwrap();
         assert!(!cfg.dns_enabled);
@@ -234,6 +363,7 @@ mod tests {
 
     #[test]
     fn test_replication_config_disabled_by_default() {
+        let _env = lock_env();
         std::env::remove_var("EDGEPROXY_REPLICATION_ENABLED");
         let cfg = load_config().unwrap();
         assert!(!cfg.replication_enabled);
@@ -257,6 +387,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_tls_enabled_true() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_TLS_ENABLED", "true");
         let cfg = load_config().unwrap();
         assert!(cfg.tls_enabled);
@@ -265,6 +396,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_tls_enabled_1() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_TLS_ENABLED", "1");
         let cfg = load_config().unwrap();
         assert!(cfg.tls_enabled);
@@ -273,6 +405,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_api_enabled_true() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_API_ENABLED", "TRUE");
         let cfg = load_config().unwrap();
         assert!(cfg.api_enabled);
@@ -281,6 +414,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_dns_enabled_true() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_DNS_ENABLED", "1");
         let cfg = load_config().unwrap();
         assert!(cfg.dns_enabled);
@@ -289,6 +423,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_replication_enabled() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_REPLICATION_ENABLED", "true");
         std::env::set_var("EDGEPROXY_REPLICATION_NODE_ID", "pop-sa-1");
         std::env::set_var("EDGEPROXY_REPLICATION_BOOTSTRAP_PEERS", "peer1:4001,peer2:4001");
@@ -303,6 +438,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_custom_listen_addr() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_LISTEN_ADDR", "127.0.0.1:9000");
         let cfg = load_config().unwrap();
         assert_eq!(cfg.listen_addr, "127.0.0.1:9000");
@@ -311,6 +447,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_custom_db_path() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_DB_PATH", "/tmp/test.db");
         let cfg = load_config().unwrap();
         assert_eq!(cfg.db_path, "/tmp/test.db");
@@ -319,6 +456,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_custom_region() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_REGION", "eu");
         let cfg = load_config().unwrap();
         assert_eq!(cfg.region, "eu");
@@ -327,6 +465,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_geoip_path() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_GEOIP_PATH", "/path/to/GeoLite2.mmdb");
         let cfg = load_config().unwrap();
         assert_eq!(cfg.geoip_path, Some("/path/to/GeoLite2.mmdb".to_string()));
@@ -335,6 +474,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_debug() {
+        let _env = lock_env();
         std::env::set_var("DEBUG", "1");
         let cfg = load_config().unwrap();
         assert!(cfg.debug);
@@ -343,6 +483,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_tls_paths() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_TLS_CERT", "/path/to/cert.pem");
         std::env::set_var("EDGEPROXY_TLS_KEY", "/path/to/key.pem");
         std::env::set_var("EDGEPROXY_TLS_LISTEN_ADDR", "0.0.0.0:8443");
@@ -357,6 +498,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_api_settings() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_API_LISTEN_ADDR", "0.0.0.0:9081");
         std::env::set_var("EDGEPROXY_HEARTBEAT_TTL_SECS", "120");
         let cfg = load_config().unwrap();
@@ -368,6 +510,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_dns_settings() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_DNS_LISTEN_ADDR", "0.0.0.0:5354");
         std::env::set_var("EDGEPROXY_DNS_DOMAIN", "edge.local");
         let cfg = load_config().unwrap();
@@ -379,6 +522,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_binding_settings() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_BINDING_TTL_SECS", "1200");
         std::env::set_var("EDGEPROXY_BINDING_GC_INTERVAL_SECS", "120");
         let cfg = load_config().unwrap();
@@ -390,6 +534,7 @@ mod tests {
 
     #[test]
     fn test_load_config_with_db_reload() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_DB_RELOAD_SECS", "30");
         let cfg = load_config().unwrap();
         assert_eq!(cfg.db_reload_secs, 30);
@@ -398,6 +543,7 @@ mod tests {
 
     #[test]
     fn test_load_config_parse_error_uses_default() {
+        let _env = lock_env();
         std::env::set_var("EDGEPROXY_DB_RELOAD_SECS", "not_a_number");
         let cfg = load_config().unwrap();
         assert_eq!(cfg.db_reload_secs, 5); // default

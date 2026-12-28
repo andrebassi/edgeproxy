@@ -6,9 +6,10 @@
 
 use edge_proxy::adapters::inbound::{ApiServer, DnsServer, TcpServer, TlsConfig, TlsServer};
 use edge_proxy::adapters::outbound::{
-    DashMapBindingRepository, DashMapMetricsStore,
+    DashMapBindingRepository, DashMapMetricsStore, HealthAwareBackendRepository,
     MaxMindGeoResolver, SqliteBackendRepository,
 };
+use edge_proxy::infrastructure::HealthChecker;
 use edge_proxy::domain::ports::BackendRepository;
 use edge_proxy::application::ProxyService;
 use edge_proxy::config::load_config;
@@ -61,7 +62,15 @@ async fn main() -> anyhow::Result<()> {
         tracing::info!("using SQLite backend repository (path={})", cfg.db_path);
         let repo = Arc::new(SqliteBackendRepository::new());
         repo.start_sync(cfg.db_path.clone(), cfg.db_reload_secs);
-        repo
+
+        if cfg.health_check_enabled {
+            // A sonda lê do repositório cru; se lesse do filtrado, backend reprovado nunca voltaria.
+            let checker = Arc::new(HealthChecker::new(cfg.health_check_config()));
+            checker.clone().start(repo.clone());
+            Arc::new(HealthAwareBackendRepository::new(repo, checker))
+        } else {
+            repo
+        }
     };
 
     // Binding repository (DashMap)
@@ -214,6 +223,13 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("  Region: {}", cfg.region);
     tracing::info!("───────────────────────────────────────────────────────────");
     tracing::info!("  [✓] TCP Proxy:    {}", cfg.listen_addr);
+
+    if cfg.health_check_enabled {
+        let probe = cfg.health_check_http_path.clone().unwrap_or_else(|| "tcp".to_string());
+        tracing::info!("  [✓] Health Check: {} a cada {}s", probe, cfg.health_check_interval_secs);
+    } else {
+        tracing::info!("  [ ] Health Check: disabled");
+    }
 
     if cfg.tls_enabled {
         let tls_addr = cfg.tls_listen_addr.clone().unwrap_or_else(|| "0.0.0.0:8443".to_string());

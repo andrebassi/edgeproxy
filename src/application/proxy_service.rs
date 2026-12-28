@@ -124,13 +124,26 @@ impl ProxyService {
         client_ip: IpAddr,
         client_geo: Option<GeoInfo>,
     ) -> Option<Backend> {
+        self.resolve_backend_excluding(client_ip, client_geo, &[]).await
+    }
+
+    /// Igual a `resolve_backend_with_geo`, mas ignora os backends de `excluded_ids`.
+    ///
+    /// É o que permite o failover: quem acabou de falhar tem zero conexões, logo o menor score, e seria escolhido
+    /// de novo se não ficasse de fora. O vínculo do cliente também é ignorado quando aponta para um excluído.
+    pub async fn resolve_backend_excluding(
+        &self,
+        client_ip: IpAddr,
+        client_geo: Option<GeoInfo>,
+        excluded_ids: &[String],
+    ) -> Option<Backend> {
         let client_key = ClientKey::new(client_ip);
 
         // Check for existing binding first
         if let Some(binding) = self.binding_repo.get(&client_key).await {
             self.binding_repo.touch(&client_key).await;
             if let Some(backend) = self.backend_repo.get_by_id(&binding.backend_id).await {
-                if backend.healthy {
+                if backend.healthy && !excluded_ids.contains(&backend.id) {
                     return Some(backend);
                 }
             }
@@ -138,7 +151,8 @@ impl ProxyService {
         }
 
         // Get healthy backends
-        let backends = self.backend_repo.get_healthy().await;
+        let mut backends = self.backend_repo.get_healthy().await;
+        backends.retain(|backend| !excluded_ids.contains(&backend.id));
         if backends.is_empty() {
             return None;
         }
@@ -423,6 +437,43 @@ mod tests {
         let mut backend = create_test_backend(id, region, country);
         backend.healthy = false;
         backend
+    }
+
+    // ===== resolve_backend_excluding Tests =====
+
+    /// O vínculo existente não pode devolver o cliente ao backend que acabou de falhar.
+    #[tokio::test]
+    async fn test_resolve_backend_excluding_ignores_binding_to_excluded() {
+        let binding_repo = Arc::new(MockBindingRepo::new());
+        let client_ip: IpAddr = "192.168.1.1".parse().unwrap();
+        binding_repo
+            .set(ClientKey::new(client_ip), Binding::new("br-1".to_string()))
+            .await;
+        let service = ProxyService::new(
+            Arc::new(MockBackendRepo {
+                backends: vec![
+                    create_test_backend("br-1", "sa", "BR"),
+                    create_test_backend("br-2", "sa", "BR"),
+                ],
+            }),
+            binding_repo,
+            None,
+            Arc::new(MockMetrics::new()),
+            RegionCode::SouthAmerica,
+        );
+        let mut excluded_ids = vec!["br-1".to_string()];
+
+        let next = service
+            .resolve_backend_excluding(client_ip, None, &excluded_ids)
+            .await;
+        assert_eq!(next.unwrap().id, "br-2");
+
+        // Todos excluídos: não sobra candidato.
+        excluded_ids.push("br-2".to_string());
+        let none_left = service
+            .resolve_backend_excluding(client_ip, None, &excluded_ids)
+            .await;
+        assert!(none_left.is_none());
     }
 
     // ===== resolve_backend Tests =====

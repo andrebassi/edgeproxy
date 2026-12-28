@@ -136,7 +136,7 @@ tasks:
 
   deploy:
     desc: Deploy edgeProxy to GCP VM
-    deps: [build:release]
+    deps: [":build:release"]
     cmds:
       - |
         echo "Copying binary and routing.db to VM..."

@@ -33,11 +33,11 @@ cd "$PROJECT_DIR"
 
 sqlite3 routing.db << 'EOF'
 DELETE FROM backends;
-INSERT INTO backends (id, app, region, wg_ip, port, healthy, weight, soft_limit, hard_limit)
+INSERT INTO backends (id, app, region, country, wg_ip, port, healthy, weight, soft_limit, hard_limit)
 VALUES
-  ('sa-node-1', 'myapp', 'sa', '127.0.0.1', 9001, 1, 1, 100, 200),
-  ('us-node-1', 'myapp', 'us', '127.0.0.1', 9002, 1, 1, 100, 200),
-  ('eu-node-1', 'myapp', 'eu', '127.0.0.1', 9003, 1, 1, 100, 200);
+  ('sa-node-1', 'myapp', 'sa', 'BR', '127.0.0.1', 9001, 1, 1, 100, 200),
+  ('us-node-1', 'myapp', 'us', 'US', '127.0.0.1', 9002, 1, 1, 100, 200),
+  ('eu-node-1', 'myapp', 'eu', 'DE', '127.0.0.1', 9003, 1, 1, 100, 200);
 EOF
 
 echo "Backends configured:"
