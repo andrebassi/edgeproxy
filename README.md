@@ -306,7 +306,7 @@ ping 10.50.0.2  # Ping another POP
 | **Full Mesh** | Multi-region with direct connectivity | Medium |
 | **Hierarchical** | Large scale with regional hubs | High |
 
-See [WireGuard Configuration Guide](https://edgeproxy.bassi.engineer/docs/internals/wireguard) for complete setup instructions.
+See [WireGuard Configuration Guide](https://edgeproxy.bassi.engineer/docs/wireguard) for complete setup instructions.
 
 ## Routing Database
 
@@ -753,7 +753,7 @@ Full documentation is available at [edgeproxy.bassi.engineer](https://edgeproxy.
 - [Configuration](https://edgeproxy.bassi.engineer/docs/configuration)
 - [Testing](https://edgeproxy.bassi.engineer/docs/testing)
 - [Deployment](https://edgeproxy.bassi.engineer/docs/deployment/docker)
-- [WireGuard Setup](https://edgeproxy.bassi.engineer/docs/internals/wireguard)
+- [WireGuard Setup](https://edgeproxy.bassi.engineer/docs/wireguard)
 - [Internals](https://edgeproxy.bassi.engineer/docs/internals/load-balancer)
 - [Roadmap](https://edgeproxy.bassi.engineer/docs/roadmap)
 
